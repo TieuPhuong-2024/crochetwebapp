@@ -368,8 +368,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void logout(HttpServletRequest request, String refreshToken) {
-        blacklistAccessToken(request);
         refreshTokenService.revokeRefreshToken(refreshToken);
+        blacklistAccessToken(request);
         SecurityContextHolder.clearContext();
     }
 
@@ -387,7 +387,7 @@ public class AuthServiceImpl implements AuthService {
 
     private void blacklistAccessToken(HttpServletRequest request) {
         var accessToken = TokenUtils.getJwtFromAuthorizationHeader(request);
-        if (ObjectUtils.hasText(accessToken)) {
+        if (ObjectUtils.hasText(accessToken) && jwtTokenService.isTokenUnexpired(accessToken)) {
             tokenBlacklistService.addTokenToBlacklist(accessToken);
         }
     }
