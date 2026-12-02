@@ -2,21 +2,22 @@ package org.crochet.service.impl;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SecurityException;
+import lombok.extern.slf4j.Slf4j;
 import org.crochet.model.User;
 import org.crochet.properties.AppProperties;
 import org.crochet.service.JwtTokenService;
 import org.crochet.service.TokenBlacklistService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import javax.crypto.SecretKey;
 import java.security.Key;
@@ -28,9 +29,9 @@ import java.util.function.Function;
 /**
  * TokenProvider class
  */
+@Slf4j
 @Service
 public class JwtTokenServiceImpl implements JwtTokenService {
-    private static final Logger logger = LoggerFactory.getLogger(JwtTokenServiceImpl.class);
 
     private final AppProperties appProperties;
     private final TokenBlacklistService tokenBlacklistService;
@@ -248,7 +249,7 @@ public class JwtTokenServiceImpl implements JwtTokenService {
 
             // Check if the token is blacklisted
             if (tokenBlacklistService.isTokenBlacklisted(authToken)) {
-                logger.error("❌ Token is existed in blacklist");
+                log.warn("Token is blacklisted");
                 return false;
             }
 
@@ -256,20 +257,36 @@ public class JwtTokenServiceImpl implements JwtTokenService {
             // considered valid
             return true;
         } catch (SecurityException ex) {
-            logger.error("❌ Invalid JWT signature: {}", ex.getMessage());
+            log.error("Invalid JWT signature: {}", ex.getMessage());
         } catch (MalformedJwtException ex) {
-            logger.error("❌ Invalid JWT token format: {}", ex.getMessage());
+            log.error("Invalid JWT token format: {}", ex.getMessage());
         } catch (ExpiredJwtException ex) {
-            logger.error("❌ Expired JWT token: {}", ex.getMessage());
+            log.debug("Expired JWT token: {}", ex.getMessage());
         } catch (UnsupportedJwtException ex) {
-            logger.error("❌ Unsupported JWT token: {}", ex.getMessage());
+            log.error("Unsupported JWT token: {}", ex.getMessage());
         } catch (IllegalArgumentException ex) {
-            logger.error("❌ JWT claims string is empty: {}", ex.getMessage());
+            log.error("JWT claims string is empty: {}", ex.getMessage());
         } catch (Exception ex) {
-            logger.error("❌ Unexpected error during JWT validation: {} - {}", ex.getClass().getSimpleName(), ex.getMessage());
+            log.error("Unexpected error during JWT validation: {} - {}", ex.getClass().getSimpleName(), ex.getMessage());
         }
         // If an exception is caught during parsing or validation, the token is
         // considered invalid
         return false;
+    }
+
+    @Override
+    public boolean isTokenUnexpired(String token) {
+        if (!StringUtils.hasText(token)) {
+            return false;
+        }
+        try {
+            Jwts.parser()
+                    .verifyWith((SecretKey) getKey())
+                    .build()
+                    .parseSignedClaims(token);
+            return true;
+        } catch (JwtException | IllegalArgumentException ex) {
+            return false;
+        }
     }
 }
