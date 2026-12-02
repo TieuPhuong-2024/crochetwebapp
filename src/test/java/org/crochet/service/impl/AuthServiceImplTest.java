@@ -27,6 +27,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -76,11 +78,32 @@ class AuthServiceImplTest {
     @Test
     void logout_blacklistsAccessTokenAndRevokesRefreshToken() {
         when(request.getHeader("Authorization")).thenReturn("Bearer access-token");
+        when(jwtTokenService.isTokenUnexpired("access-token")).thenReturn(true);
 
         authService.logout(request, "refresh-token");
 
-        verify(tokenBlacklistService).addTokenToBlacklist("access-token");
+        var ordered = inOrder(refreshTokenService, tokenBlacklistService);
+        ordered.verify(refreshTokenService).revokeRefreshToken("refresh-token");
+        ordered.verify(tokenBlacklistService).addTokenToBlacklist("access-token");
+    }
+
+    @Test
+    void logout_skipsBlacklistingWhenAccessTokenExpiredOrInvalid() {
+        when(request.getHeader("Authorization")).thenReturn("Bearer expired-token");
+        when(jwtTokenService.isTokenUnexpired("expired-token")).thenReturn(false);
+
+        authService.logout(request, "refresh-token");
+
         verify(refreshTokenService).revokeRefreshToken("refresh-token");
+        verify(tokenBlacklistService, never()).addTokenToBlacklist(anyString());
+    }
+
+    @Test
+    void logout_withoutAuthorizationHeader_stillRevokesRefreshToken() {
+        authService.logout(request, "refresh-token");
+
+        verify(refreshTokenService).revokeRefreshToken("refresh-token");
+        verify(tokenBlacklistService, never()).addTokenToBlacklist(anyString());
     }
 
     @Test
