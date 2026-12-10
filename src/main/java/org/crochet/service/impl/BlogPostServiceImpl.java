@@ -8,7 +8,7 @@ import org.crochet.exception.ResourceNotFoundException;
 import org.crochet.mapper.BlogPostMapper;
 import org.crochet.mapper.PaginationMapper;
 import org.crochet.model.BlogPost;
-import org.crochet.model.Settings;
+import org.crochet.model.Setting;
 import org.crochet.payload.request.BlogPostRequest;
 import org.crochet.payload.response.BlogPostResponse;
 import org.crochet.payload.response.PaginationResponse;
@@ -21,7 +21,7 @@ import org.crochet.service.UploadLifecycleService;
 import org.crochet.service.PermissionService;
 import org.crochet.util.ObjectUtils;
 import org.crochet.util.SecurityUtils;
-import org.crochet.util.SettingsUtil;
+import org.crochet.util.SettingUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 public class BlogPostServiceImpl implements BlogPostService {
     private final BlogPostRepository blogPostRepo;
     private final BlogCategoryService blogCategoryService;
-    private final SettingsUtil settingsUtil;
+    private final SettingUtil settingUtil;
     private final PermissionService permissionService;
     private final CommentRepository commentRepository;
     private final LikeRepository likeRepository;
@@ -51,14 +51,14 @@ public class BlogPostServiceImpl implements BlogPostService {
 
     public BlogPostServiceImpl(BlogPostRepository blogPostRepo,
             BlogCategoryService blogCategoryService,
-            SettingsUtil settingsUtil,
+            SettingUtil settingUtil,
             PermissionService permissionService,
             CommentRepository commentRepository,
             LikeRepository likeRepository,
             UploadLifecycleService uploads) {
         this.blogPostRepo = blogPostRepo;
         this.blogCategoryService = blogCategoryService;
-        this.settingsUtil = settingsUtil;
+        this.settingUtil = settingUtil;
         this.permissionService = permissionService;
         this.commentRepository = commentRepository;
         this.likeRepository = likeRepository;
@@ -214,19 +214,19 @@ public class BlogPostServiceImpl implements BlogPostService {
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     @Override
     public List<BlogPostResponse> getLimitedBlogPosts() {
-        Map<String, Settings> settingsMap = settingsUtil.getSettingsMap();
+        Map<String, Setting> settingsMap = settingUtil.getSettingsMap();
         if (settingsMap.isEmpty()) {
             return List.of();
         }
         String direction = settingsMap.getOrDefault(
                 "homepage.blog.direction",
-                new Settings("homepage.blog.direction", "desc")).getValue();
+                new Setting("homepage.blog.direction", "desc")).getValue();
         String orderBy = settingsMap.getOrDefault(
                 "homepage.blog.orderBy",
-                new Settings("homepage.blog.orderBy", "createdDate")).getValue();
+                new Setting("homepage.blog.orderBy", "createdDate")).getValue();
         String limit = settingsMap.getOrDefault(
                 "homepage.blog.limit",
-                new Settings("homepage.blog.limit", "12")).getValue();
+                new Setting("homepage.blog.limit", "12")).getValue();
         Sort sort = Sort.by(Sort.Direction.fromString(direction), orderBy);
         Pageable pageable = PageRequest.of(0, Integer.parseInt(limit), sort);
         List<BlogPostResponse> posts = blogPostRepo.findLimitedNumPosts(pageable);

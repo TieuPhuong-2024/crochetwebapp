@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import org.crochet.constant.AppConstant;
 import org.crochet.enums.ResultCode;
 import org.crochet.model.Product;
@@ -48,7 +49,7 @@ public class ProductController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @SecurityRequirement(name = "BearerAuth")
-    public ResponseData<String> createProduct(@RequestBody ProductRequest request) {
+    public ResponseData<String> createProduct(@Valid @RequestBody ProductRequest request) {
         productService.createOrUpdate(request);
         return ResponseUtil.success(ResultCode.MSG_CREATE_OR_UPDATE_SUCCESS.message());
     }

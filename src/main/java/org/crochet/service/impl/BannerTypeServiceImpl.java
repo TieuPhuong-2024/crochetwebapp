@@ -6,7 +6,7 @@ import org.crochet.mapper.BannerTypeMapper;
 import org.crochet.model.BannerType;
 import org.crochet.payload.request.BannerTypeRequest;
 import org.crochet.payload.response.BannerTypeResponse;
-import org.crochet.repository.BannerTypeRepo;
+import org.crochet.repository.BannerTypeRepository;
 import org.crochet.service.BannerTypeService;
 import org.crochet.util.ObjectUtils;
 import org.springframework.stereotype.Service;
@@ -16,15 +16,15 @@ import java.util.List;
 
 @Service
 public class BannerTypeServiceImpl implements BannerTypeService {
-    final BannerTypeRepo bannerTypeRepo;
+    final BannerTypeRepository bannerTypeRepository;
 
     /**
      * Constructor
      *
-     * @param bannerTypeRepo BannerTypeRepo
+     * @param bannerTypeRepository BannerTypeRepository
      */
-    public BannerTypeServiceImpl(BannerTypeRepo bannerTypeRepo) {
-        this.bannerTypeRepo = bannerTypeRepo;
+    public BannerTypeServiceImpl(BannerTypeRepository bannerTypeRepository) {
+        this.bannerTypeRepository = bannerTypeRepository;
     }
 
     /**
@@ -40,14 +40,14 @@ public class BannerTypeServiceImpl implements BannerTypeService {
         if (!ObjectUtils.hasText(request.getId())) {
             bannerType = new BannerType();
         } else {
-            bannerType = bannerTypeRepo.findById(request.getId())
+            bannerType = bannerTypeRepository.findById(request.getId())
                     .orElseThrow(() -> new ResourceNotFoundException(
                             ResultCode.MSG_BANNER_TYPE_NOT_FOUND.message(),
                             ResultCode.MSG_BANNER_TYPE_NOT_FOUND.code()
                     ));
         }
         BannerTypeMapper.INSTANCE.partialUpdate(request, bannerType);
-        bannerType = bannerTypeRepo.save(bannerType);
+        bannerType = bannerTypeRepository.save(bannerType);
         return BannerTypeMapper.INSTANCE.toResponse(bannerType);
     }
 
@@ -59,7 +59,7 @@ public class BannerTypeServiceImpl implements BannerTypeService {
     @Transactional
     @Override
     public void delete(String id) {
-        bannerTypeRepo.deleteById(id);
+        bannerTypeRepository.deleteById(id);
     }
 
     /**
@@ -69,7 +69,7 @@ public class BannerTypeServiceImpl implements BannerTypeService {
      */
     @Override
     public List<BannerTypeResponse> getAll() {
-        return BannerTypeMapper.INSTANCE.toResponses(bannerTypeRepo.findAll());
+        return BannerTypeMapper.INSTANCE.toResponses(bannerTypeRepository.findAll());
     }
 
     /**
@@ -80,7 +80,7 @@ public class BannerTypeServiceImpl implements BannerTypeService {
      */
     @Override
     public BannerTypeResponse getById(String id) {
-        var banner = bannerTypeRepo.findById(id)
+        var banner = bannerTypeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_BANNER_TYPE_NOT_FOUND.message(),
                         ResultCode.MSG_BANNER_TYPE_NOT_FOUND.code()

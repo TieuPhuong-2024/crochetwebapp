@@ -40,5 +40,5 @@ public class Collection extends BaseEntity {
             cascade = CascadeType.ALL,
             orphanRemoval = true,
             fetch = FetchType.LAZY)
-    private Set<ColFrep> colfreps;
+    private Set<CollectionFreePattern> collectionFreePatterns;
 }

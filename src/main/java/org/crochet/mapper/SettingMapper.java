@@ -1,6 +1,6 @@
 package org.crochet.mapper;
 
-import org.crochet.model.Settings;
+import org.crochet.model.Setting;
 import org.crochet.payload.response.SettingResponse;
 import org.mapstruct.Mapper;
 import org.mapstruct.ReportingPolicy;
@@ -13,7 +13,7 @@ import java.util.List;
 public interface SettingMapper {
     SettingMapper INSTANCE = Mappers.getMapper(SettingMapper.class);
 
-    SettingResponse toResponse(Settings settings);
+    SettingResponse toResponse(Setting setting);
 
-    List<SettingResponse> toResponses(Collection<Settings> settings);
+    List<SettingResponse> toResponses(Collection<Setting> settings);
 }

@@ -2,7 +2,7 @@ package org.crochet.service.impl;
 
 import io.hypersistence.tsid.TSID;
 import org.crochet.properties.AppProperties;
-import org.crochet.repository.TokenBlacklistRepo;
+import org.crochet.repository.TokenBlacklistRepository;
 import org.crochet.service.TokenBlacklistService;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.stereotype.Service;
@@ -14,21 +14,21 @@ import java.time.LocalDateTime;
 
 @Service
 public class TokenBlacklistServiceImpl implements TokenBlacklistService {
-    private final TokenBlacklistRepo tokenBlacklistRepo;
+    private final TokenBlacklistRepository tokenBlacklistRepository;
     private final AuditorAware<String> auditorAware;
     private final AppProperties appProperties;
 
     /**
      * Constructor
      *
-     * @param tokenBlacklistRepo TokenBlacklistRepo
-     * @param auditorAware       AuditorAware
-     * @param appProperties      AppProperties
+     * @param tokenBlacklistRepository TokenBlacklistRepository
+     * @param auditorAware             AuditorAware
+     * @param appProperties            AppProperties
      */
-    public TokenBlacklistServiceImpl(TokenBlacklistRepo tokenBlacklistRepo,
+    public TokenBlacklistServiceImpl(TokenBlacklistRepository tokenBlacklistRepository,
                                      AuditorAware<String> auditorAware,
                                      AppProperties appProperties) {
-        this.tokenBlacklistRepo = tokenBlacklistRepo;
+        this.tokenBlacklistRepository = tokenBlacklistRepository;
         this.auditorAware = auditorAware;
         this.appProperties = appProperties;
     }
@@ -47,7 +47,7 @@ public class TokenBlacklistServiceImpl implements TokenBlacklistService {
         var id = TSID.Factory.getTsid().toString();
         var now = LocalDateTime.now();
         var actor = auditorAware.getCurrentAuditor().orElse(null);
-        tokenBlacklistRepo.insertIfAbsent(id, token, now, actor);
+        tokenBlacklistRepository.insertIfAbsent(id, token, now, actor);
     }
 
     /**
@@ -58,7 +58,7 @@ public class TokenBlacklistServiceImpl implements TokenBlacklistService {
      */
     @Override
     public boolean isTokenBlacklisted(String token) {
-        return tokenBlacklistRepo.findByToken(token).isPresent();
+        return tokenBlacklistRepository.findByToken(token).isPresent();
     }
 
     /**
@@ -72,6 +72,6 @@ public class TokenBlacklistServiceImpl implements TokenBlacklistService {
         var cutoff = LocalDateTime.now()
                 .minus(Duration.ofMillis(appProperties.getAuth().getTokenExpirationMs()))
                 .minusHours(1);
-        return tokenBlacklistRepo.deleteByBlacklistedAtBefore(cutoff);
+        return tokenBlacklistRepository.deleteByBlacklistedAtBefore(cutoff);
     }
 }

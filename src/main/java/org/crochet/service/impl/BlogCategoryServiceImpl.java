@@ -7,7 +7,7 @@ import org.crochet.mapper.BlogCategoryMapper;
 import org.crochet.model.BlogCategory;
 import org.crochet.payload.request.BlogCategoryRequest;
 import org.crochet.payload.response.BlogCategoryResponse;
-import org.crochet.repository.BlogCategoryRepo;
+import org.crochet.repository.BlogCategoryRepository;
 import org.crochet.service.BlogCategoryService;
 import org.crochet.service.PermissionService;
 import org.crochet.util.ObjectUtils;
@@ -19,7 +19,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class BlogCategoryServiceImpl implements BlogCategoryService {
-    private final BlogCategoryRepo blogCategoryRepo;
+    private final BlogCategoryRepository blogCategoryRepository;
     private final PermissionService permissionService;
 
     @Transactional
@@ -33,7 +33,7 @@ public class BlogCategoryServiceImpl implements BlogCategoryService {
             permissionService.checkUserPermission(blogCategory);
         }
         BlogCategoryMapper.INSTANCE.partialUpdate(request, blogCategory);
-        blogCategoryRepo.save(blogCategory);
+        blogCategoryRepository.save(blogCategory);
     }
 
     /**
@@ -55,7 +55,7 @@ public class BlogCategoryServiceImpl implements BlogCategoryService {
      */
     @Override
     public List<BlogCategoryResponse> getAll() {
-        List<BlogCategory> blogCategories = blogCategoryRepo.findAll();
+        List<BlogCategory> blogCategories = blogCategoryRepository.findAll();
         return BlogCategoryMapper.INSTANCE.toResponses(blogCategories);
     }
 
@@ -69,7 +69,7 @@ public class BlogCategoryServiceImpl implements BlogCategoryService {
     public void delete(String id) {
         BlogCategory blogCategory = getById(id);
         permissionService.checkUserPermission(blogCategory);
-        blogCategoryRepo.delete(blogCategory);
+        blogCategoryRepository.delete(blogCategory);
     }
 
     /**
@@ -80,7 +80,7 @@ public class BlogCategoryServiceImpl implements BlogCategoryService {
      */
     @Override
     public BlogCategory getById(String id) {
-        return blogCategoryRepo.findById(id).orElseThrow(
+        return blogCategoryRepository.findById(id).orElseThrow(
                 () -> new ResourceNotFoundException(
                         ResultCode.MSG_BLOG_CATEGORY_NOT_FOUND.message(),
                         ResultCode.MSG_BLOG_CATEGORY_NOT_FOUND.code()

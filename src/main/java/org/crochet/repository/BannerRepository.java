@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 
-public interface BannerRepo extends JpaRepository<Banner, String> {
+public interface BannerRepository extends JpaRepository<Banner, String> {
     @Query("""
             SELECT
               b

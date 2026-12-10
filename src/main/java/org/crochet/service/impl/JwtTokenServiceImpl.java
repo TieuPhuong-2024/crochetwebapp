@@ -212,26 +212,6 @@ public class JwtTokenServiceImpl implements JwtTokenService {
     }
 
     /**
-     * Extracts the user ID from the provided token.
-     *
-     * @param token The token from which to extract the user ID.
-     * @return The user ID extracted from the token.
-     */
-    @Deprecated
-    @Override
-    public String getUserIdFromToken(String token) {
-        // Parse the token, validate its signature, and retrieve the claims
-        Claims claims = Jwts.parser()
-                .verifyWith((SecretKey) getKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
-        // Extract and return the user ID from the claims
-        return claims.getSubject();
-    }
-
-    /**
      * Validates the authenticity and integrity of the provided JWT token.
      *
      * @param authToken The JWT token to validate.

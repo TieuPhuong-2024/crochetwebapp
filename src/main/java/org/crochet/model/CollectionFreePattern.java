@@ -16,7 +16,7 @@ import lombok.Setter;
 @Table(name = "collection_free_pattern")
 @NoArgsConstructor
 @AllArgsConstructor
-public class ColFrep extends BaseEntity {
+public class CollectionFreePattern extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "collection_id",
             referencedColumnName = "id",

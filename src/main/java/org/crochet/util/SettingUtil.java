@@ -1,7 +1,7 @@
 package org.crochet.util;
 
-import org.crochet.model.Settings;
-import org.crochet.repository.SettingsRepo;
+import org.crochet.model.Setting;
+import org.crochet.repository.SettingRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
@@ -10,11 +10,11 @@ import java.util.Map;
 import java.util.function.Function;
 
 @Component
-public class SettingsUtil {
-    private final SettingsRepo settingsRepo;
+public class SettingUtil {
+    private final SettingRepository settingRepository;
 
-    public SettingsUtil(SettingsRepo settingsRepo) {
-        this.settingsRepo = settingsRepo;
+    public SettingUtil(SettingRepository settingRepository) {
+        this.settingRepository = settingRepository;
     }
 
     /**
@@ -24,12 +24,12 @@ public class SettingsUtil {
      * @return Map of settings with key-value pairs, or empty map if no settings found
      */
     @Cacheable(value = "settings", key = "'allSettings'")
-    public Map<String, Settings> getSettingsMap() {
-        var settings = settingsRepo.findSettings();
+    public Map<String, Setting> getSettingsMap() {
+        var settings = settingRepository.findSettings();
         if (ObjectUtils.isEmpty(settings)) {
             return Map.of();
         }
-        return ObjectUtils.toMap(settings, Settings::getKey, Function.identity());
+        return ObjectUtils.toMap(settings, Setting::getKey, Function.identity());
     }
 
     /**

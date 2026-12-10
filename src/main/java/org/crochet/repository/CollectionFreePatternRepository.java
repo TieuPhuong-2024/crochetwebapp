@@ -1,7 +1,7 @@
 package org.crochet.repository;
 
-import org.crochet.model.ColFrep;
 import org.crochet.model.Collection;
+import org.crochet.model.CollectionFreePattern;
 import org.crochet.model.FreePattern;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -15,11 +15,11 @@ import java.util.Optional;
 import java.util.Set;
 
 @Repository
-public interface ColFrepRepo extends JpaRepository<ColFrep, String> {
+public interface CollectionFreePatternRepository extends JpaRepository<CollectionFreePattern, String> {
 
   @Query("""
       SELECT cf.freePattern
-      FROM ColFrep cf
+      FROM CollectionFreePattern cf
       WHERE cf.collection.id = :collectionId
       ORDER BY cf.createdDate DESC
       """)
@@ -27,7 +27,7 @@ public interface ColFrepRepo extends JpaRepository<ColFrep, String> {
 
   @Query("""
       SELECT cf.collection
-      FROM ColFrep cf
+      FROM CollectionFreePattern cf
       WHERE cf.freePattern.id = :frepId
         AND cf.collection.user.id = :userId
       """)
@@ -36,13 +36,13 @@ public interface ColFrepRepo extends JpaRepository<ColFrep, String> {
 
   @Transactional
   @Modifying
-  @Query("delete from ColFrep c where c.freePattern.id = :frepId and c.collection.id = :collectionId")
+  @Query("delete from CollectionFreePattern c where c.freePattern.id = :frepId and c.collection.id = :collectionId")
   void removeByFreePatternAndCollectionId(@Param("frepId") String frepId,
       @Param("collectionId") String collectionId);
 
   @Query("""
       SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM ColFrep cf
+          SELECT 1 FROM CollectionFreePattern cf
           JOIN cf.collection c
           WHERE cf.freePattern.id = :frepId
             AND c.user.id = :userId
@@ -52,7 +52,7 @@ public interface ColFrepRepo extends JpaRepository<ColFrep, String> {
 
   @Query("""
       SELECT COUNT(1)
-      FROM ColFrep cf
+      FROM CollectionFreePattern cf
       WHERE cf.collection.id = :collectionId
       """)
   long countByCollectionIdFast(@Param("collectionId") String collectionId);
@@ -77,7 +77,7 @@ public interface ColFrepRepo extends JpaRepository<ColFrep, String> {
 
   @Query("""
       SELECT fp.id, CASE WHEN EXISTS (
-          SELECT 1 FROM ColFrep cf
+          SELECT 1 FROM CollectionFreePattern cf
           JOIN cf.collection c
           WHERE cf.freePattern.id = fp.id
             AND c.user.id = :userId

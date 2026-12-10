@@ -8,7 +8,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class ColFrepResponse {
+public class CollectionFreePatternResponse {
     @JsonProperty("collection_id")
     private String colId;
     @JsonProperty("free_pattern_id")

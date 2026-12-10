@@ -1,6 +1,7 @@
 package org.crochet.controller;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.crochet.enums.ResultCode;
 import org.crochet.payload.request.SettingRequest;
@@ -38,14 +39,14 @@ public class SettingController {
 
     @ResponseStatus(HttpStatus.OK)
     @PostMapping
-    public ResponseData<String> create(@RequestBody SettingRequest request) {
+    public ResponseData<String> create(@Valid @RequestBody SettingRequest request) {
         settingService.create(request);
         return ResponseUtil.success(ResultCode.MSG_CREATE_OR_UPDATE_SUCCESS.message());
     }
 
     @ResponseStatus(HttpStatus.OK)
     @PutMapping
-    public ResponseData<String> update(@RequestBody SettingRequest request) {
+    public ResponseData<String> update(@Valid @RequestBody SettingRequest request) {
         settingService.update(request);
         return ResponseUtil.success(ResultCode.MSG_CREATE_OR_UPDATE_SUCCESS.message());
     }

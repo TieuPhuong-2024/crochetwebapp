@@ -97,5 +97,5 @@ public class FreePattern extends BaseEntity {
 
     @OneToMany(mappedBy = "freePattern", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
-    private Set<ColFrep> colfreps = new HashSet<>();
+    private Set<CollectionFreePattern> collectionFreePatterns = new HashSet<>();
 }

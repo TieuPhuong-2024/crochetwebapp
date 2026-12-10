@@ -54,8 +54,6 @@ dependencies {
 
     implementation 'com.mysql:mysql-connector-j:8.4.0'
     implementation 'org.liquibase:liquibase-core:4.30.0'
-    implementation 'com.h2database:h2:2.2.224'
-    implementation 'org.postgresql:postgresql:42.7.7'
 
     compileOnly 'org.projectlombok:lombok:1.18.46'
     annotationProcessor 'org.projectlombok:lombok:1.18.46'
@@ -76,7 +74,8 @@ dependencies {
     implementation 'com.paypal.sdk:paypal-server-sdk:2.2.0'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testImplementation 'org.springframework.security:spring-security-test:6.3.0'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'com.h2database:h2:2.2.224'
     testImplementation 'org.mockito:mockito-core:5.11.0'
     testImplementation 'org.mockito:mockito-junit-jupiter:5.12.0'
 

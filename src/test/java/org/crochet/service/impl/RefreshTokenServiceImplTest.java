@@ -6,7 +6,7 @@ import org.crochet.exception.TokenException;
 import org.crochet.model.RefreshToken;
 import org.crochet.model.User;
 import org.crochet.properties.AppProperties;
-import org.crochet.repository.RefreshTokenRepo;
+import org.crochet.repository.RefreshTokenRepository;
 import org.crochet.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 class RefreshTokenServiceImplTest {
 
     @Mock
-    private RefreshTokenRepo refreshTokenRepo;
+    private RefreshTokenRepository refreshTokenRepository;
     @Mock
     private UserRepository userRepository;
     @Mock
@@ -44,7 +44,7 @@ class RefreshTokenServiceImplTest {
     @Test
     void ensureActiveRefreshToken_returnsExisting_whenPresent() {
         var token = RefreshToken.builder().token("rt-1").build();
-        when(refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
+        when(refreshTokenRepository.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
                 eq("user-1"), any(LocalDateTime.class)))
                 .thenReturn(Optional.of(token));
 
@@ -56,7 +56,7 @@ class RefreshTokenServiceImplTest {
 
     @Test
     void findActiveToken_returnsEmpty_whenNone() {
-        when(refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
+        when(refreshTokenRepository.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
                 eq("user-1"), any(LocalDateTime.class)))
                 .thenReturn(Optional.empty());
 
@@ -69,7 +69,7 @@ class RefreshTokenServiceImplTest {
         auth.setRefreshTokenRememberMeExpirationMs(2_592_000_000L);
         when(appProps.getAuth()).thenReturn(auth);
         when(userRepository.findById("user-1")).thenReturn(Optional.of(user()));
-        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(refreshTokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         var before = LocalDateTime.now();
 
         var result = refreshTokenService.createRefreshToken("user-1", true);
@@ -84,7 +84,7 @@ class RefreshTokenServiceImplTest {
         auth.setRefreshTokenExpirationMs(86_400_000L);
         when(appProps.getAuth()).thenReturn(auth);
         when(userRepository.findById("user-1")).thenReturn(Optional.of(user()));
-        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(refreshTokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         var before = LocalDateTime.now();
 
         var result = refreshTokenService.createRefreshToken("user-1", false);
@@ -101,16 +101,16 @@ class RefreshTokenServiceImplTest {
                 .expiresAt(expiresAt)
                 .user(user())
                 .build();
-        when(refreshTokenRepo.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
-        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(refreshTokenRepository.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
+        when(refreshTokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var rotated = refreshTokenService.rotateRefreshToken("old-token");
 
         assertThat(rotated.getToken()).isNotEqualTo("old-token");
         assertThat(rotated.getExpiresAt()).isEqualTo(expiresAt);
         assertThat(current.isRevoked()).isTrue();
-        verify(refreshTokenRepo).save(current);
-        verify(refreshTokenRepo).save(rotated);
+        verify(refreshTokenRepository).save(current);
+        verify(refreshTokenRepository).save(rotated);
     }
 
     @Test
@@ -126,15 +126,15 @@ class RefreshTokenServiceImplTest {
                 .expiresAt(LocalDateTime.now().plusDays(1))
                 .user(user())
                 .build();
-        when(refreshTokenRepo.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
-        when(refreshTokenRepo.findAllValidRefreshTokenByUserId("user-1")).thenReturn(List.of(active));
+        when(refreshTokenRepository.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
+        when(refreshTokenRepository.findAllValidRefreshTokenByUserId("user-1")).thenReturn(List.of(active));
 
         assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken("old-token"))
                 .isInstanceOfSatisfying(TokenException.class, error ->
                         assertThat(error.getMessageCode()).isEqualTo(ResultCode.MSG_REFRESH_TOKEN_REUSED.code()));
         assertThat(active.isRevoked()).isTrue();
-        verify(refreshTokenRepo).save(active);
-        verify(refreshTokenRepo, never()).save(current);
+        verify(refreshTokenRepository).save(active);
+        verify(refreshTokenRepository, never()).save(current);
     }
 
     @Test
@@ -144,41 +144,41 @@ class RefreshTokenServiceImplTest {
                 .expiresAt(LocalDateTime.now().minusSeconds(1))
                 .user(user())
                 .build();
-        when(refreshTokenRepo.findByTokenForUpdate("expired-token")).thenReturn(Optional.of(current));
+        when(refreshTokenRepository.findByTokenForUpdate("expired-token")).thenReturn(Optional.of(current));
 
         assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken("expired-token"))
                 .isInstanceOfSatisfying(TokenException.class, error ->
                         assertThat(error.getMessageCode()).isEqualTo(ResultCode.MSG_REFRESH_TOKEN_EXPIRED.code()));
-        verify(refreshTokenRepo).delete(current);
-        verify(refreshTokenRepo, never()).save(any());
+        verify(refreshTokenRepository).delete(current);
+        verify(refreshTokenRepository, never()).save(any());
     }
 
     @Test
     void revokeRefreshToken_missingToken_isIdempotent() {
-        when(refreshTokenRepo.findByToken("missing")).thenReturn(Optional.empty());
+        when(refreshTokenRepository.findByToken("missing")).thenReturn(Optional.empty());
 
         assertThatCode(() -> refreshTokenService.revokeRefreshToken("missing")).doesNotThrowAnyException();
 
-        verify(refreshTokenRepo, never()).save(any());
+        verify(refreshTokenRepository, never()).save(any());
     }
 
     @Test
     void revokeAllRefreshTokens_revokesEveryActiveToken() {
         var first = RefreshToken.builder().token("first").build();
         var second = RefreshToken.builder().token("second").build();
-        when(refreshTokenRepo.findAllValidRefreshTokenByUserId("user-1")).thenReturn(List.of(first, second));
+        when(refreshTokenRepository.findAllValidRefreshTokenByUserId("user-1")).thenReturn(List.of(first, second));
 
         refreshTokenService.revokeAllRefreshTokens("user-1");
 
         assertThat(first.isRevoked()).isTrue();
         assertThat(second.isRevoked()).isTrue();
-        verify(refreshTokenRepo).save(first);
-        verify(refreshTokenRepo).save(second);
+        verify(refreshTokenRepository).save(first);
+        verify(refreshTokenRepository).save(second);
     }
 
     @Test
     void findByTokenForUpdate_usesPessimisticWriteLock() throws NoSuchMethodException {
-        var method = RefreshTokenRepo.class.getMethod("findByTokenForUpdate", String.class);
+        var method = RefreshTokenRepository.class.getMethod("findByTokenForUpdate", String.class);
         var lock = method.getAnnotation(Lock.class);
 
         assertThat(lock).isNotNull();

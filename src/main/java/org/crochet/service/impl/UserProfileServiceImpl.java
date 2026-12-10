@@ -7,9 +7,9 @@ import org.crochet.model.UserProfile;
 import org.crochet.payload.request.UserProfileRequest;
 import org.crochet.payload.response.CommentResponse;
 import org.crochet.payload.response.UserProfileResponse;
-import org.crochet.repository.CollectionRepo;
+import org.crochet.repository.CollectionRepository;
 import org.crochet.repository.CommentRepository;
-import org.crochet.repository.UserProfileRepo;
+import org.crochet.repository.UserProfileRepository;
 import org.crochet.repository.UserRepository;
 import org.crochet.mapper.UserProfileMapper;
 import org.crochet.service.UserProfileService;
@@ -27,9 +27,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Service
 public class UserProfileServiceImpl implements UserProfileService {
 
-    private final CollectionRepo colRepo;
+    private final CollectionRepository collectionRepository;
     private final CommentRepository commentRepo;
-    private final UserProfileRepo userProfileRepo;
+    private final UserProfileRepository userProfileRepository;
     private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
     private final UploadLifecycleService uploads;
@@ -46,7 +46,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                         ResultCode.MSG_USER_NOT_FOUND.code()));
 
         // Get collections by user id
-        var collections = colRepo.getAllByUserId(user.getId());
+        var collections = collectionRepository.getAllByUserId(user.getId());
 
         // Get recent comments by user id
         List<CommentResponse> recentComments = commentRepo.getRecentCommentsByUserId(user.getId());
@@ -90,7 +90,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         user = userRepo.save(user);
 
         userProfile.setUser(user);
-        userProfile = userProfileRepo.save(userProfile);
+        userProfile = userProfileRepository.save(userProfile);
 
         return UserProfileMapper.INSTANCE.toResponse(user, userProfile);
     }

@@ -10,8 +10,8 @@ import org.crochet.enums.SubscriptionStatus;
 import org.crochet.model.PaymentTransaction;
 import org.crochet.model.Subscription;
 import org.crochet.model.User;
-import org.crochet.model.Settings;
-import org.crochet.util.SettingsUtil;
+import org.crochet.model.Setting;
+import org.crochet.util.SettingUtil;
 import org.crochet.repository.PaymentTransactionRepository;
 import org.crochet.repository.SubscriptionRepository;
 import org.crochet.repository.UserRepository;
@@ -35,17 +35,17 @@ public class PaymentService {
     private final SubscriptionRepository subscriptionRepository;
     private final UserRepository userRepository;
     private final Map<String, PaymentProvider> paymentProviders;
-    private final SettingsUtil settingsUtil;
+    private final SettingUtil settingUtil;
 
     public PaymentService(PaymentTransactionRepository paymentTransactionRepository,
             SubscriptionRepository subscriptionRepository,
             UserRepository userRepository,
-            SettingsUtil settingsUtil,
+            SettingUtil settingUtil,
             List<PaymentProvider> providerList) {
         this.paymentTransactionRepository = paymentTransactionRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.userRepository = userRepository;
-        this.settingsUtil = settingsUtil;
+        this.settingUtil = settingUtil;
         this.paymentProviders = providerList.stream()
                 .collect(Collectors.toMap(PaymentProvider::getProviderName, Function.identity()));
     }
@@ -54,7 +54,7 @@ public class PaymentService {
         String key = planType == PlanType.MONTHLY ? "PAYMENT_MONTHLY_PRICE" : "PAYMENT_YEARLY_PRICE";
         String defaultValue = planType == PlanType.MONTHLY ? "9.99" : "99.99";
 
-        Settings setting = settingsUtil.getSettingsMap().get(key);
+        Setting setting = settingUtil.getSettingsMap().get(key);
         String value = setting != null ? setting.getValue() : defaultValue;
 
         try {

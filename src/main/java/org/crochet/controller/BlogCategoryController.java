@@ -1,6 +1,7 @@
 package org.crochet.controller;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.crochet.enums.ResultCode;
 import org.crochet.payload.request.BlogCategoryRequest;
@@ -31,7 +32,7 @@ public class BlogCategoryController {
     @PostMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     @SecurityRequirement(name = "BearerAuth")
-    public ResponseData<String> createOrUpdate(@RequestBody BlogCategoryRequest request) {
+    public ResponseData<String> createOrUpdate(@Valid @RequestBody BlogCategoryRequest request) {
         blogCategoryService.createOrUpdate(request);
         return ResponseUtil.success(ResultCode.MSG_CREATE_OR_UPDATE_SUCCESS.message());
     }

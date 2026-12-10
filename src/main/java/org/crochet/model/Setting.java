@@ -17,7 +17,7 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Settings {
+public class Setting {
     @Id
     @Column(name = "setting_key", updatable = false, nullable = false, unique = true)
     String key;

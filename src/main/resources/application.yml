@@ -14,6 +14,50 @@ spring:
     virtual:
       enabled: true
 
+  jpa:
+    open-in-view: false
+    database-platform: org.hibernate.dialect.MySQLDialect
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+          batch_versioned_data: true
+          batch_builder: legacy
+        order_inserts: true
+        order_updates: true
+        connection:
+          provider_disables_autocommit: false
+        query:
+          fail_on_pagination_over_collection_fetch: false
+          in_clause_parameter_padding: true
+          plan_cache_max_size: 2048
+          plan_parameter_metadata_max_size: 128
+          timeout: 30
+        batch_fetch_style: DYNAMIC
+        default_batch_fetch_size: 16
+        enable_lazy_load_no_trans: false
+
+  datasource:
+    driver-class-name: ${DB_DRIVER:com.mysql.cj.jdbc.Driver}
+    hikari:
+      pool-name: CrochetHikariPool
+      keepalive-time: 300000
+      auto-commit: false
+      data-source-properties:
+        cachePrepStmts: true
+        prepStmtCacheSize: 250
+        prepStmtCacheSqlLimit: 2048
+        useServerPrepStmts: true
+        useLocalSessionState: true
+        rewriteBatchedStatements: true
+        cacheResultSetMetadata: true
+        cacheServerConfiguration: true
+        elideSetAutoCommits: true
+        maintainTimeStats: false
+
+  liquibase:
+    enabled: false
+
   security:
     oauth2:
       client:

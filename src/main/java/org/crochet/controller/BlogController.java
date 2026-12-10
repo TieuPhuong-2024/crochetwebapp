@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import org.crochet.constant.AppConstant;
 import org.crochet.enums.ResultCode;
 import org.crochet.model.BlogPost;
@@ -48,7 +49,7 @@ public class BlogController {
     @PostMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     @SecurityRequirement(name = "BearerAuth")
-    public ResponseData<String> createOrUpdatePost(@RequestBody BlogPostRequest request) {
+    public ResponseData<String> createOrUpdatePost(@Valid @RequestBody BlogPostRequest request) {
         blogPostService.createOrUpdatePost(request);
         return ResponseUtil.success(ResultCode.MSG_CREATE_OR_UPDATE_SUCCESS.message());
     }

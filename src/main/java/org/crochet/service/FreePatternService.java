@@ -39,7 +39,7 @@ public interface FreePatternService {
     void deleteAllById(List<String> ids);
 
     PaginationResponse<FreePatternResponse>
-    getFrepsByCollectionId(
+    getFreePatternsByCollectionId(
             String userId,
             String collectionId,
             int offset,

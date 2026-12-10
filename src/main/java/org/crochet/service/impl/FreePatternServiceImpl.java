@@ -10,14 +10,14 @@ import org.crochet.exception.UnauthorizedException;
 import org.crochet.mapper.FreePatternMapper;
 import org.crochet.mapper.PaginationMapper;
 import org.crochet.model.FreePattern;
-import org.crochet.model.Settings;
+import org.crochet.model.Setting;
 import org.crochet.model.User;
 import org.crochet.payload.request.FreePatternRequest;
 import org.crochet.payload.response.FreePatternResponse;
 import org.crochet.payload.response.PaginationResponse;
-import org.crochet.repository.ColFrepRepo;
+import org.crochet.repository.CollectionFreePatternRepository;
 import org.crochet.repository.CommentRepository;
-import org.crochet.repository.FreePatternRepoCustom;
+import org.crochet.repository.FreePatternRepositoryCustom;
 import org.crochet.repository.FreePatternRepository;
 import org.crochet.repository.FreePatternSpecifications;
 import org.crochet.repository.LikeRepository;
@@ -29,7 +29,7 @@ import org.crochet.service.UserService;
 import org.crochet.service.UploadLifecycleService;
 import org.crochet.util.ObjectUtils;
 import org.crochet.util.SecurityUtils;
-import org.crochet.util.SettingsUtil;
+import org.crochet.util.SettingUtil;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -50,14 +50,14 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class FreePatternServiceImpl implements FreePatternService {
-    private final FreePatternRepository freePatternRepo;
-    private final SettingsUtil settingsUtil;
-    private final FreePatternRepoCustom freePatternRepoCustom;
+    private final FreePatternRepository freePatternRepository;
+    private final SettingUtil settingUtil;
+    private final FreePatternRepositoryCustom freePatternRepositoryCustom;
     private final PermissionService permissionService;
     private final CategoryService categoryService;
     private final UserService userService;
     private final CommentRepository commentRepository;
-    private final ColFrepRepo colFrepRepo;
+    private final CollectionFreePatternRepository collectionFreePatternRepository;
     private final LikeRepository likeRepository;
     private final UploadLifecycleService uploads;
 
@@ -88,7 +88,7 @@ public class FreePatternServiceImpl implements FreePatternService {
                 .files(freePattern.getImages())
                 .files(freePattern.getFiles())
                 .content(freePattern.getContent(), freePattern.getDescription()));
-        freePatternRepo.save(freePattern);
+        freePatternRepository.save(freePattern);
     }
 
     /**
@@ -125,24 +125,24 @@ public class FreePatternServiceImpl implements FreePatternService {
             spec = spec.and(FreePatternSpecifications.getAllByCategoryId(categoryId));
             // Sử dụng COUNT riêng biệt cho category với filter
             if (filter != null && ObjectUtils.isNotEmpty(filter.getChildren())) {
-                List<String> ids = freePatternRepoCustom.findAllIds(spec);
-                content = freePatternRepo.getFrepByIds(ids, pageable).getContent();
+                List<String> ids = freePatternRepositoryCustom.findAllIds(spec);
+                content = freePatternRepository.getFrepByIds(ids, pageable).getContent();
                 totalElements = ids.size();
             } else {
-                totalElements = freePatternRepo.countByCategoryId(categoryId);
+                totalElements = freePatternRepository.countByCategoryId(categoryId);
                 // Sử dụng specification để filter data thay vì getFrepWithPageable
-                content = freePatternRepo.findAll(spec, pageable).stream()
+                content = freePatternRepository.findAll(spec, pageable).stream()
                         .map(this::convertToResponse)
                         .toList();
             }
         } else if (filter != null && ObjectUtils.isNotEmpty(filter.getChildren())) {
-            List<String> ids = freePatternRepoCustom.findAllIds(spec);
-            content = freePatternRepo.getFrepByIds(ids, pageable).getContent();
+            List<String> ids = freePatternRepositoryCustom.findAllIds(spec);
+            content = freePatternRepository.getFrepByIds(ids, pageable).getContent();
             totalElements = ids.size();
         } else {
             // Sử dụng COUNT riêng biệt cho trường hợp không có filter
-            totalElements = freePatternRepo.countAllFreePatterns();
-            content = freePatternRepo.getFrepWithPageable(pageable).getContent();
+            totalElements = freePatternRepository.countAllFreePatterns();
+            content = freePatternRepository.getFrepWithPageable(pageable).getContent();
         }
 
         // Thêm collection status cho từng pattern (chỉ khi user đã login)
@@ -155,7 +155,7 @@ public class FreePatternServiceImpl implements FreePatternService {
                             .map(FreePatternResponse::getId)
                             .collect(Collectors.toSet());
 
-                    List<Object[]> collectionResults = colFrepRepo.existFreePatternsInCollection(patternIds,
+                    List<Object[]> collectionResults = collectionFreePatternRepository.existFreePatternsInCollection(patternIds,
                             currentUser.getId());
                     Map<String, Boolean> collectionStatus = collectionResults.stream()
                             .collect(Collectors.toMap(
@@ -232,13 +232,13 @@ public class FreePatternServiceImpl implements FreePatternService {
         List<FreePatternResponse> content;
 
         if (filter != null && ObjectUtils.isNotEmpty(filter.getChildren())) {
-            var freePatternIds = freePatternRepoCustom.findAllIds(spec);
-            content = freePatternRepo.getByUserAndIds(userId, freePatternIds, pageable).getContent();
+            var freePatternIds = freePatternRepositoryCustom.findAllIds(spec);
+            content = freePatternRepository.getByUserAndIds(userId, freePatternIds, pageable).getContent();
             totalElements = freePatternIds.size();
         } else {
             // Sử dụng COUNT riêng biệt cho user
-            totalElements = freePatternRepo.countByUserId(userId);
-            content = freePatternRepo.getByUserWithPageable(userId, pageable).getContent();
+            totalElements = freePatternRepository.countByUserId(userId);
+            content = freePatternRepository.getByUserWithPageable(userId, pageable).getContent();
         }
 
         // Thêm collection status cho từng pattern (chỉ khi user đã login)
@@ -251,7 +251,7 @@ public class FreePatternServiceImpl implements FreePatternService {
                             .map(FreePatternResponse::getId)
                             .collect(Collectors.toSet());
 
-                    List<Object[]> collectionResults = colFrepRepo.existFreePatternsInCollection(patternIds,
+                    List<Object[]> collectionResults = collectionFreePatternRepository.existFreePatternsInCollection(patternIds,
                             currentUser.getId());
                     Map<String, Boolean> collectionStatus = collectionResults.stream()
                             .collect(Collectors.toMap(
@@ -303,23 +303,23 @@ public class FreePatternServiceImpl implements FreePatternService {
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     @Override
     public List<FreePatternResponse> getLimitedFreePatterns() {
-        var settingsMap = settingsUtil.getSettingsMap();
+        var settingsMap = settingUtil.getSettingsMap();
         if (settingsMap.isEmpty()) {
             return Collections.emptyList();
         }
         var direction = settingsMap.getOrDefault(
                 "homepage.fp.direction",
-                new Settings("homepage.fp.direction", "desc")).getValue();
+                new Setting("homepage.fp.direction", "desc")).getValue();
         var orderBy = settingsMap.getOrDefault(
                 "homepage.fp.orderBy",
-                new Settings("homepage.fp.orderBy", "createdDate")).getValue();
+                new Setting("homepage.fp.orderBy", "createdDate")).getValue();
         var limit = settingsMap.getOrDefault(
                 "homepage.fp.limit",
-                new Settings("homepage.fp.limit", "12")).getValue();
+                new Setting("homepage.fp.limit", "12")).getValue();
         Sort sort = Sort.by(Sort.Direction.fromString(direction), orderBy);
         Pageable pageable = PageRequest.of(0, Integer.parseInt(limit), sort);
 
-        List<FreePatternResponse> patterns = freePatternRepo.findLimitedNumFreePattern(pageable);
+        List<FreePatternResponse> patterns = freePatternRepository.findLimitedNumFreePattern(pageable);
 
         // Thêm collection status cho từng pattern (chỉ khi user đã login)
         if (!patterns.isEmpty()) {
@@ -331,7 +331,7 @@ public class FreePatternServiceImpl implements FreePatternService {
                             .map(FreePatternResponse::getId)
                             .collect(Collectors.toSet());
 
-                    List<Object[]> collectionResults = colFrepRepo.existFreePatternsInCollection(patternIds,
+                    List<Object[]> collectionResults = collectionFreePatternRepository.existFreePatternsInCollection(patternIds,
                             currentUser.getId());
                     Map<String, Boolean> collectionStatus = collectionResults.stream()
                             .collect(Collectors.toMap(
@@ -373,7 +373,7 @@ public class FreePatternServiceImpl implements FreePatternService {
     @Override
     public List<String> getFreePatternIds(int offset, int limit) {
         Pageable pageable = PageRequest.of(offset, limit);
-        return freePatternRepo.getFreePatternIds(pageable);
+        return freePatternRepository.getFreePatternIds(pageable);
     }
 
     /**
@@ -387,7 +387,7 @@ public class FreePatternServiceImpl implements FreePatternService {
     @Transactional(readOnly = true)
     @Override
     public FreePatternResponse getDetail(String id) {
-        var frep = freePatternRepo.findFrepById(id)
+        var frep = freePatternRepository.findFrepById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_FREE_PATTERN_NOT_FOUND.message(),
                         ResultCode.MSG_FREE_PATTERN_NOT_FOUND.code()));
@@ -399,7 +399,7 @@ public class FreePatternServiceImpl implements FreePatternService {
         if (currentUser != null) {
             isLiked = likeRepository.existsByUserIdAndTargetIdAndTargetType(currentUser.getId(), id,
                     TargetType.FREE_PATTERN);
-            inCollection = colFrepRepo.existsByFreePatternAndUserOptimized(id, currentUser.getId());
+            inCollection = collectionFreePatternRepository.existsByFreePatternAndUserOptimized(id, currentUser.getId());
         }
 
         var response = convertToResponse(frep);
@@ -419,7 +419,7 @@ public class FreePatternServiceImpl implements FreePatternService {
     public void delete(String id) {
         var freePattern = findById(id);
         permissionService.checkUserPermission(freePattern);
-        freePatternRepo.delete(freePattern);
+        freePatternRepository.delete(freePattern);
     }
 
     /**
@@ -440,9 +440,9 @@ public class FreePatternServiceImpl implements FreePatternService {
         // Delete all free patterns if user is admin. Otherwise, delete only free
         // patterns created by the user
         if (currentUser.getRole() == RoleType.ADMIN) {
-            freePatternRepo.deleteAllById(ids);
+            freePatternRepository.deleteAllById(ids);
         } else {
-            freePatternRepo.deleteAllByIdAndCreatedBy(ids, currentUser.getId());
+            freePatternRepository.deleteAllByIdAndCreatedBy(ids, currentUser.getId());
         }
     }
 
@@ -457,7 +457,7 @@ public class FreePatternServiceImpl implements FreePatternService {
      * @return PaginationResponse
      */
     @Override
-    public PaginationResponse<FreePatternResponse> getFrepsByCollectionId(
+    public PaginationResponse<FreePatternResponse> getFreePatternsByCollectionId(
             String userId,
             String collectionId,
             int offset,
@@ -465,7 +465,7 @@ public class FreePatternServiceImpl implements FreePatternService {
             String sortBy,
             String sortDir) {
         Pageable pageable = PageRequest.of(offset, limit, Sort.Direction.fromString(sortDir), sortBy);
-        var frepResponse = freePatternRepo.getFrepsByCollection(userId, collectionId, pageable);
+        var frepResponse = freePatternRepository.getFrepsByCollection(userId, collectionId, pageable);
 
         if (!frepResponse.getContent().isEmpty()) {
             var currentUser = SecurityUtils.getCurrentUser();
@@ -475,7 +475,7 @@ public class FreePatternServiceImpl implements FreePatternService {
                         .collect(Collectors.toSet());
                 List<String> likedIds = likeRepository.findLikedTargetIds(currentUser.getId(), TargetType.FREE_PATTERN,
                         patternIds);
-                Map<String, Boolean> collectionStatus = colFrepRepo
+                Map<String, Boolean> collectionStatus = collectionFreePatternRepository
                         .existFreePatternsInCollection(patternIds, currentUser.getId())
                         .stream()
                         .collect(Collectors.toMap(
@@ -498,7 +498,7 @@ public class FreePatternServiceImpl implements FreePatternService {
 
     @Override
     public FreePattern findById(String id) {
-        return freePatternRepo.findById(id)
+        return freePatternRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_FREE_PATTERN_NOT_FOUND.message(),
                         ResultCode.MSG_FREE_PATTERN_NOT_FOUND.code()));
@@ -526,7 +526,7 @@ public class FreePatternServiceImpl implements FreePatternService {
         if (user == null) {
             return false;
         }
-        return colFrepRepo.existsByFreePatternAndUserOptimized(freePatternId, user.getId());
+        return collectionFreePatternRepository.existsByFreePatternAndUserOptimized(freePatternId, user.getId());
     }
 
     @Override
@@ -557,8 +557,8 @@ public class FreePatternServiceImpl implements FreePatternService {
             String sortBy,
             String sortDir) {
         Pageable pageable = PageRequest.of(offset, limit, Sort.Direction.fromString(sortDir), sortBy);
-        long totalElements = freePatternRepo.countLikedFreePatterns(userId);
-        List<FreePatternResponse> content = freePatternRepo.getLikedFreePatterns(userId, pageable);
+        long totalElements = freePatternRepository.countLikedFreePatterns(userId);
+        List<FreePatternResponse> content = freePatternRepository.getLikedFreePatterns(userId, pageable);
 
         if (!content.isEmpty()) {
             var currentUser = SecurityUtils.getCurrentUser();
@@ -568,7 +568,7 @@ public class FreePatternServiceImpl implements FreePatternService {
                             .map(FreePatternResponse::getId)
                             .collect(Collectors.toSet());
 
-                    List<Object[]> collectionResults = colFrepRepo.existFreePatternsInCollection(patternIds,
+                    List<Object[]> collectionResults = collectionFreePatternRepository.existFreePatternsInCollection(patternIds,
                             currentUser.getId());
                     Map<String, Boolean> collectionStatus = collectionResults.stream()
                             .collect(Collectors.toMap(

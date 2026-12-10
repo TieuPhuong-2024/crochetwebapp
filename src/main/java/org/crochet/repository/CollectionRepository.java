@@ -12,13 +12,13 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface CollectionRepo extends JpaRepository<Collection, String> {
+public interface CollectionRepository extends JpaRepository<Collection, String> {
   @Query("""
         SELECT new org.crochet.payload.response.CollectionResponse(
             c.id, c.name, c.avatar, COUNT(cf.id), c.user.id
         )
         FROM Collection c
-        LEFT JOIN ColFrep cf ON cf.collection.id = c.id
+        LEFT JOIN CollectionFreePattern cf ON cf.collection.id = c.id
         WHERE c.user.id = :userId
         GROUP BY c.id, c.name, c.avatar, c.user.id, c.createdDate
         ORDER BY c.createdDate DESC
@@ -30,7 +30,7 @@ public interface CollectionRepo extends JpaRepository<Collection, String> {
         new org.crochet.payload.response.CollectionResponse (c.id, c.name, c.avatar, COUNT(cf.id), c.user.id)
       FROM
         Collection c
-        LEFT JOIN ColFrep cf ON cf.collection.id = c.id
+        LEFT JOIN CollectionFreePattern cf ON cf.collection.id = c.id
       WHERE
         c.id = :cid AND c.user.id = :userId
       GROUP BY

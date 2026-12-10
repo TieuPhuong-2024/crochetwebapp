@@ -9,7 +9,7 @@ import org.crochet.model.Category;
 import org.crochet.payload.request.CategoryCreationRequest;
 import org.crochet.payload.request.CategoryUpdateRequest;
 import org.crochet.payload.response.CategoryResponse;
-import org.crochet.repository.CategoryRepo;
+import org.crochet.repository.CategoryRepository;
 import org.crochet.service.CategoryService;
 import org.crochet.service.PermissionService;
 import org.springframework.stereotype.Service;
@@ -23,7 +23,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class CategoryServiceImpl implements CategoryService {
-    private final CategoryRepo categoryRepo;
+    private final CategoryRepository categoryRepository;
     private final PermissionService permissionService;
 
     /**
@@ -38,7 +38,7 @@ public class CategoryServiceImpl implements CategoryService {
         String name = request.getName();
 
         // Check if the category already exists as a root (parent) category
-        if (categoryRepo.existsByNameAndParentIsNull(name)) {
+        if (categoryRepository.existsByNameAndParentIsNull(name)) {
             throw new BadRequestException(
                     ResultCode.ERROR_PARENT_CATEGORY_EXISTS.message(),
                     ResultCode.ERROR_PARENT_CATEGORY_EXISTS.code()
@@ -47,17 +47,17 @@ public class CategoryServiceImpl implements CategoryService {
 
         // Fetch parent categories with parent pre-fetched to avoid N+1 in circular
         // reference check
-        List<Category> parents = categoryRepo.findAllByIdWithParent(request.getParentIds());
+        List<Category> parents = categoryRepository.findAllByIdWithParent(request.getParentIds());
 
         // Use HashSet for O(1) lookup instead of ArrayList O(N)
         Set<String> invalidParentIds = new HashSet<>(
-                categoryRepo.findParentIdsDirectlyHavingChildName(name, request.getParentIds()));
+                categoryRepository.findParentIdsDirectlyHavingChildName(name, request.getParentIds()));
 
         List<Category> children = new ArrayList<>();
 
         if (parents.isEmpty()) {
             // If no parents are provided, create a root category
-            if (categoryRepo.existsByNameAndParentIsNotNull(name)) {
+            if (categoryRepository.existsByNameAndParentIsNotNull(name)) {
                 throw new BadRequestException(
                         ResultCode.ERROR_CHILD_CATEGORY_EXISTS.message(),
                         ResultCode.ERROR_CHILD_CATEGORY_EXISTS.code()
@@ -95,7 +95,7 @@ public class CategoryServiceImpl implements CategoryService {
         }
 
         // Save all new categories to the database
-        List<Category> savedCategories = categoryRepo.saveAll(children);
+        List<Category> savedCategories = categoryRepository.saveAll(children);
 
         // Map child categories to CategoryResponse objects and return them
         return CategoryMapper.INSTANCE.toResponses(savedCategories);
@@ -140,7 +140,7 @@ public class CategoryServiceImpl implements CategoryService {
 
         // Check if the new name already exists as a parent category (excluding current
         // if it is root)
-        if (categoryRepo.existsRootByNameAndIdNot(newName, category.getId())) {
+        if (categoryRepository.existsRootByNameAndIdNot(newName, category.getId())) {
             throw new BadRequestException(
                     ResultCode.ERROR_PARENT_CATEGORY_EXISTS.message(),
                     ResultCode.ERROR_PARENT_CATEGORY_EXISTS.code()
@@ -148,7 +148,7 @@ public class CategoryServiceImpl implements CategoryService {
         }
 
         // Check if the new name already exists as a sibling category under this parent
-        if (category.getParent() != null && categoryRepo.existsSiblingByName(newName,
+        if (category.getParent() != null && categoryRepository.existsSiblingByName(newName,
                 category.getParent().getId(), category.getId())) {
             throw new BadRequestException(
                     ResultCode.ERROR_CHILD_CATEGORY_EXISTS.message(),
@@ -163,7 +163,7 @@ public class CategoryServiceImpl implements CategoryService {
         }
 
         // Save the updated category
-        category = categoryRepo.save(category);
+        category = categoryRepository.save(category);
 
         // Map the updated category to a response object and return it
         return CategoryMapper.INSTANCE.toResponse(category);
@@ -177,7 +177,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAllCategories() {
-        var parentCategories = categoryRepo.getRootCategories();
+        var parentCategories = categoryRepository.getRootCategories();
         return CategoryMapper.INSTANCE.toResponses(parentCategories);
     }
 
@@ -203,7 +203,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public Category findById(String id) {
-        return categoryRepo.findCategoryById(id)
+        return categoryRepository.findCategoryById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_CATEGORY_NOT_FOUND.message(),
                         ResultCode.MSG_CATEGORY_NOT_FOUND.code()
@@ -220,6 +220,6 @@ public class CategoryServiceImpl implements CategoryService {
     public void delete(String id) {
         var category = findById(id);
         permissionService.checkUserPermission(category);
-        categoryRepo.delete(category);
+        categoryRepository.delete(category);
     }
 }

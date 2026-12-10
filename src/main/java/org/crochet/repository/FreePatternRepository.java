@@ -25,7 +25,7 @@ import static org.hibernate.jpa.HibernateHints.HINT_READ_ONLY;
 public interface FreePatternRepository extends JpaRepository<FreePattern, String>,
         JpaSpecificationExecutor<FreePattern> {
 
-    @EntityGraph(attributePaths = {"category", "images", "colfreps"})
+    @EntityGraph(attributePaths = {"category", "images", "collectionFreePatterns"})
     @Query("""
             SELECT
               f
@@ -189,13 +189,13 @@ public interface FreePatternRepository extends JpaRepository<FreePattern, String
             FROM
               FreePattern fp
               LEFT JOIN fp.images i WITH i.order = 0
-              JOIN fp.colfreps colFrep
-              JOIN colFrep.collection c
+              JOIN fp.collectionFreePatterns cf
+              JOIN cf.collection c
               LEFT JOIN User u ON u.id = fp.createdBy
             WHERE
               c.id = :colId
               AND c.user.id = :userId
-            ORDER BY colFrep.createdDate DESC
+            ORDER BY cf.createdDate DESC
             """)
     @QueryHints(value = {
             @QueryHint(name = HINT_FETCH_SIZE, value = "50"),

@@ -5,10 +5,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -116,5 +118,31 @@ class ApiExceptionHandlerTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getCode());
         assertEquals("An unexpected error occurred. Please try again later.", response.getMessage());
         assertNull(response.getErrors());
+    }
+
+    @Test
+    void handleResponseStatusException_preservesHttpStatusAndReason() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator access is required");
+
+        ResponseEntity<ResponseData<Object>> responseEntity = handler.handleResponseStatusException(ex, request);
+
+        assertEquals(HttpStatus.FORBIDDEN, responseEntity.getStatusCode());
+        assertNotNull(responseEntity.getBody());
+        assertFalse(responseEntity.getBody().isSuccess());
+        assertEquals(HttpStatus.FORBIDDEN.value(), responseEntity.getBody().getCode());
+        assertEquals("Administrator access is required", responseEntity.getBody().getMessage());
+    }
+
+    @Test
+    void handleResponseStatusException_usesDefaultMessageWhenReasonIsNull() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT);
+
+        ResponseEntity<ResponseData<Object>> responseEntity = handler.handleResponseStatusException(ex, request);
+
+        assertEquals(HttpStatus.CONFLICT, responseEntity.getStatusCode());
+        assertNotNull(responseEntity.getBody());
+        assertFalse(responseEntity.getBody().isSuccess());
+        assertEquals(HttpStatus.CONFLICT.value(), responseEntity.getBody().getCode());
+        assertEquals("Request failed", responseEntity.getBody().getMessage());
     }
 }

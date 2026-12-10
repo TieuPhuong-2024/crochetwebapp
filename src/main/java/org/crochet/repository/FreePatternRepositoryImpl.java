@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public class FreePatternRepoImpl implements FreePatternRepoCustom {
+public class FreePatternRepositoryImpl implements FreePatternRepositoryCustom {
     @PersistenceContext
     private EntityManager em;
 

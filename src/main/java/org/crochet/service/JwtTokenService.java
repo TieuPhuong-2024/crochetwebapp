@@ -23,9 +23,6 @@ public interface JwtTokenService {
             String username
     );
 
-    @Deprecated
-    String getUserIdFromToken(String token);
-
     boolean validateToken(String authToken);
 
     boolean isTokenUnexpired(String token);

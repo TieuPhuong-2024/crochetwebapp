@@ -2,7 +2,6 @@ package org.crochet.service;
 
 import org.crochet.controller.UploadController;
 import org.crochet.exception.ApiExceptionHandler;
-import org.crochet.exception.UploadStatusExceptionHandler;
 import org.crochet.payload.response.PresignedUploadResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +34,7 @@ class UploadControllerTest {
         context = new AnnotationConfigApplicationContext(MethodSecurityOnly.class);
         service = context.getBean(UploadReservationService.class);
         mvc = MockMvcBuilders.standaloneSetup(context.getBean(UploadController.class))
-                .setControllerAdvice(new UploadStatusExceptionHandler(), new ApiExceptionHandler()).build();
+                .setControllerAdvice(new ApiExceptionHandler()).build();
         SecurityContextHolder.clearContext();
     }
 

@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-public interface TokenBlacklistRepo extends JpaRepository<TokenBlacklist, String> {
+public interface TokenBlacklistRepository extends JpaRepository<TokenBlacklist, String> {
     Optional<TokenBlacklist> findByToken(String token);
 
     @Modifying

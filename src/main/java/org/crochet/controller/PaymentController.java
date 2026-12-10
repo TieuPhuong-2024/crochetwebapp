@@ -1,5 +1,8 @@
 package org.crochet.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.crochet.enums.PlanType;
 import org.crochet.service.payment.PaymentProvider;
@@ -31,7 +34,7 @@ public class PaymentController {
     @PostMapping("/create")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<PaymentProvider.PaymentOrderResponse> createPayment(
-            @RequestBody CreatePaymentRequest request) {
+            @Valid @RequestBody CreatePaymentRequest request) {
         PaymentProvider.PaymentOrderResponse response = paymentService.createPayment(
                 request.paymentMethod(),
                 request.planType(),
@@ -42,7 +45,7 @@ public class PaymentController {
 
     @PostMapping("/capture")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<Map<String, Object>> capturePayment(@RequestBody CapturePaymentRequest request) {
+    public ResponseEntity<Map<String, Object>> capturePayment(@Valid @RequestBody CapturePaymentRequest request) {
         boolean success = paymentService.capturePayment(request.orderId());
         if (success) {
             return ResponseEntity.ok(Map.of("status", "SUCCESS", "message", "Payment captured successfully"));
@@ -51,9 +54,14 @@ public class PaymentController {
         }
     }
 
-    public record CreatePaymentRequest(String paymentMethod, PlanType planType, String returnUrl, String cancelUrl) {
+    public record CreatePaymentRequest(
+            @NotBlank(message = "Payment method is required") String paymentMethod,
+            @NotNull(message = "Plan type is required") PlanType planType,
+            @NotBlank(message = "Return URL is required") String returnUrl,
+            @NotBlank(message = "Cancel URL is required") String cancelUrl) {
     }
 
-    public record CapturePaymentRequest(String orderId) {
+    public record CapturePaymentRequest(
+            @NotBlank(message = "Order ID is required") String orderId) {
     }
 }

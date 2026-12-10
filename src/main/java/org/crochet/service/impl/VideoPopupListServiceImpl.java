@@ -10,7 +10,7 @@ import org.crochet.model.VideoPopupList;
 import org.crochet.payload.VideoPopupClipPayload;
 import org.crochet.payload.request.VideoPopupListRequest;
 import org.crochet.payload.response.VideoPopupListResponse;
-import org.crochet.repository.VideoPopupListRepo;
+import org.crochet.repository.VideoPopupListRepository;
 import org.crochet.service.UploadLifecycleService;
 import org.crochet.service.VideoPopupListService;
 import org.springframework.stereotype.Service;
@@ -25,24 +25,24 @@ import java.util.regex.Pattern;
 public class VideoPopupListServiceImpl implements VideoPopupListService {
     private static final Pattern SAFE_INTERNAL_PATH = Pattern.compile("^/[^/\\\\].*");
 
-    private final VideoPopupListRepo videoPopupListRepo;
+    private final VideoPopupListRepository videoPopupListRepository;
     private final UploadLifecycleService uploads;
 
-    public VideoPopupListServiceImpl(VideoPopupListRepo videoPopupListRepo, UploadLifecycleService uploads) {
-        this.videoPopupListRepo = videoPopupListRepo;
+    public VideoPopupListServiceImpl(VideoPopupListRepository videoPopupListRepository, UploadLifecycleService uploads) {
+        this.videoPopupListRepository = videoPopupListRepository;
         this.uploads = uploads;
     }
 
     @Transactional(readOnly = true)
     @Override
     public List<VideoPopupListResponse> getActive() {
-        return VideoPopupListMapper.INSTANCE.toResponses(videoPopupListRepo.findByActiveTrueOrderByCreatedDateDesc());
+        return VideoPopupListMapper.INSTANCE.toResponses(videoPopupListRepository.findByActiveTrueOrderByCreatedDateDesc());
     }
 
     @Transactional(readOnly = true)
     @Override
     public List<VideoPopupListResponse> getAll() {
-        return VideoPopupListMapper.INSTANCE.toResponses(videoPopupListRepo.findAllByOrderByCreatedDateDesc());
+        return VideoPopupListMapper.INSTANCE.toResponses(videoPopupListRepository.findAllByOrderByCreatedDateDesc());
     }
 
     @Transactional
@@ -57,7 +57,7 @@ public class VideoPopupListServiceImpl implements VideoPopupListService {
                 .clips(new ArrayList<>(clips))
                 .build();
 
-        return VideoPopupListMapper.INSTANCE.toResponse(videoPopupListRepo.save(entity));
+        return VideoPopupListMapper.INSTANCE.toResponse(videoPopupListRepository.save(entity));
     }
 
     @Transactional
@@ -71,18 +71,18 @@ public class VideoPopupListServiceImpl implements VideoPopupListService {
         entity.setActive(request.isActive());
         entity.setClips(new ArrayList<>(clips));
 
-        return VideoPopupListMapper.INSTANCE.toResponse(videoPopupListRepo.save(entity));
+        return VideoPopupListMapper.INSTANCE.toResponse(videoPopupListRepository.save(entity));
     }
 
     @Transactional
     @Override
     public void delete(String id) {
         VideoPopupList entity = findOrThrow(id);
-        videoPopupListRepo.delete(entity);
+        videoPopupListRepository.delete(entity);
     }
 
     private VideoPopupList findOrThrow(String id) {
-        return videoPopupListRepo.findById(id)
+        return videoPopupListRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_VIDEO_POPUP_LIST_NOT_FOUND.message(),
                         ResultCode.MSG_VIDEO_POPUP_LIST_NOT_FOUND.code()));

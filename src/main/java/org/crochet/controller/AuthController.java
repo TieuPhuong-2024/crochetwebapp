@@ -97,7 +97,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.OK)
     @PostMapping("/reset-password")
     public ResponseData<String> resetPassword(@RequestParam("passwordResetToken") String passwordResetToken,
-                                              @RequestBody PasswordResetRequest passwordResetRequest) {
+                                              @Valid @RequestBody PasswordResetRequest passwordResetRequest) {
         authService.resetPassword(passwordResetToken, passwordResetRequest);
         return ResponseUtil.success(ResultCode.MSG_RESET_PASSWORD_SUCCESS.message());
     }

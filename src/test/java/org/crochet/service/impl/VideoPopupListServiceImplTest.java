@@ -7,7 +7,7 @@ import org.crochet.model.VideoPopupClip;
 import org.crochet.model.VideoPopupList;
 import org.crochet.payload.VideoPopupClipPayload;
 import org.crochet.payload.request.VideoPopupListRequest;
-import org.crochet.repository.VideoPopupListRepo;
+import org.crochet.repository.VideoPopupListRepository;
 import org.crochet.service.UploadLifecycleService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 class VideoPopupListServiceImplTest {
 
     @Mock
-    private VideoPopupListRepo videoPopupListRepo;
+    private VideoPopupListRepository videoPopupListRepository;
 
     @Mock
     private UploadLifecycleService uploads;
@@ -46,7 +46,7 @@ class VideoPopupListServiceImplTest {
         var second = clip("https://cdn/b.mp4", "key-b", "   ", "https://example.com/shop");
         var request = request("  Promo Ads  ", true, List.of(first, second));
 
-        when(videoPopupListRepo.save(any(VideoPopupList.class))).thenAnswer(invocation -> {
+        when(videoPopupListRepository.save(any(VideoPopupList.class))).thenAnswer(invocation -> {
             VideoPopupList entity = invocation.getArgument(0);
             entity.setId("list-1");
             return entity;
@@ -55,7 +55,7 @@ class VideoPopupListServiceImplTest {
         var saved = service.create(request);
 
         var entityCaptor = ArgumentCaptor.forClass(VideoPopupList.class);
-        verify(videoPopupListRepo).save(entityCaptor.capture());
+        verify(videoPopupListRepository).save(entityCaptor.capture());
         assertThat(entityCaptor.getValue().getTitle()).isEqualTo("Promo Ads");
         assertThat(entityCaptor.getValue().isActive()).isTrue();
         assertThat(entityCaptor.getValue().getClips())
@@ -81,7 +81,7 @@ class VideoPopupListServiceImplTest {
         var blankFileNameClip = clip("http://cdn.example.com/intro.webm", "   ", null, null);
         var request = request("URL Ads", true, List.of(nullFileNameClip, blankFileNameClip));
 
-        when(videoPopupListRepo.save(any(VideoPopupList.class))).thenAnswer(invocation -> {
+        when(videoPopupListRepository.save(any(VideoPopupList.class))).thenAnswer(invocation -> {
             VideoPopupList entity = invocation.getArgument(0);
             entity.setId("list-url");
             return entity;
@@ -90,7 +90,7 @@ class VideoPopupListServiceImplTest {
         var saved = service.create(request);
 
         var entityCaptor = ArgumentCaptor.forClass(VideoPopupList.class);
-        verify(videoPopupListRepo).save(entityCaptor.capture());
+        verify(videoPopupListRepository).save(entityCaptor.capture());
         assertThat(entityCaptor.getValue().getClips())
                 .extracting(VideoPopupClip::getVideoFileName)
                 .containsExactly(null, null);
@@ -117,7 +117,7 @@ class VideoPopupListServiceImplTest {
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class);
-        verifyNoInteractions(uploads, videoPopupListRepo);
+        verifyNoInteractions(uploads, videoPopupListRepository);
     }
 
     @ParameterizedTest
@@ -127,7 +127,7 @@ class VideoPopupListServiceImplTest {
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class);
-        verifyNoInteractions(uploads, videoPopupListRepo);
+        verifyNoInteractions(uploads, videoPopupListRepository);
     }
 
     @Test
@@ -138,8 +138,8 @@ class VideoPopupListServiceImplTest {
                 .active(false)
                 .clips(List.of(new VideoPopupClip("https://cdn/old.mp4", "key-old", null, null)))
                 .build();
-        when(videoPopupListRepo.findById("list-1")).thenReturn(Optional.of(existing));
-        when(videoPopupListRepo.save(any(VideoPopupList.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(videoPopupListRepository.findById("list-1")).thenReturn(Optional.of(existing));
+        when(videoPopupListRepository.save(any(VideoPopupList.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var request = request("  Updated  ", true, List.of(clip("https://cdn/new.mp4", "key-new", "Watch", "/shop")));
         var updated = service.update("list-1", request);
@@ -148,12 +148,12 @@ class VideoPopupListServiceImplTest {
         assertThat(updated.isActive()).isTrue();
         assertThat(updated.getClips()).extracting(VideoPopupClipPayload::getVideoFileName).containsExactly("key-new");
         verify(uploads).attach(any(UploadLifecycleService.References.class));
-        verify(videoPopupListRepo).save(existing);
+        verify(videoPopupListRepository).save(existing);
     }
 
     @Test
     void update_throwsWhenNotFound() {
-        when(videoPopupListRepo.findById("missing")).thenReturn(Optional.empty());
+        when(videoPopupListRepository.findById("missing")).thenReturn(Optional.empty());
         var request = request("Ads", true, List.of(clip("https://cdn/a.mp4", "key-a", null, null)));
 
         assertThatThrownBy(() -> service.update("missing", request))
@@ -163,16 +163,16 @@ class VideoPopupListServiceImplTest {
     @Test
     void delete_deletesExistingEntity() {
         var existing = VideoPopupList.builder().id("list-1").title("Ads").active(true).build();
-        when(videoPopupListRepo.findById("list-1")).thenReturn(Optional.of(existing));
+        when(videoPopupListRepository.findById("list-1")).thenReturn(Optional.of(existing));
 
         service.delete("list-1");
 
-        verify(videoPopupListRepo).delete(existing);
+        verify(videoPopupListRepository).delete(existing);
     }
 
     @Test
     void delete_throwsWhenNotFound() {
-        when(videoPopupListRepo.findById("missing")).thenReturn(Optional.empty());
+        when(videoPopupListRepository.findById("missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.delete("missing"))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -187,7 +187,7 @@ class VideoPopupListServiceImplTest {
                         new VideoPopupClip("https://cdn/a.mp4", "key-a", null, null),
                         new VideoPopupClip("https://cdn/b.mp4", "key-b", null, null)))
                 .build();
-        when(videoPopupListRepo.findByActiveTrueOrderByCreatedDateDesc()).thenReturn(List.of(entity));
+        when(videoPopupListRepository.findByActiveTrueOrderByCreatedDateDesc()).thenReturn(List.of(entity));
 
         var result = service.getActive();
 

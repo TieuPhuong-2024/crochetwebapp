@@ -1,6 +1,6 @@
 package org.crochet.payload.request;
 
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,7 +12,7 @@ import lombok.Setter;
 @Setter
 public class BannerRequest {
     private String id;
-    @NotNull(message = "Banner type id is required")
+    @NotBlank(message = "Banner type id is required")
     private String bannerTypeId;
     private String title;
     private String content;

@@ -2,6 +2,8 @@ package org.crochet.payload.request;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -21,8 +23,11 @@ public class FreePatternRequest {
     private String id;
     @JsonProperty("category_id")
     private String categoryId;
+    @NotBlank(message = "Name is required")
+    @Size(max = 255, message = "Name must not exceed 255 characters")
     private String name;
     private String description;
+    @Size(max = 255, message = "Author must not exceed 255 characters")
     private String author;
     @JsonProperty("is_home")
     private Boolean isHome;

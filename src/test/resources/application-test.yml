@@ -1,0 +1,61 @@
+r2:
+  endpoint: ""
+  access-key: ""
+  secret-key: ""
+  bucket-name: ""
+  cdn-url: ""
+  environment: development
+
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  datasource:
+    url: jdbc:h2:mem:crochet-test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+
+  liquibase:
+    enabled: false
+
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client-id
+            client-secret: test-google-client-secret
+
+  mail:
+    username: test@example.com
+    password: test-app-password
+
+app:
+  frontendUrl: http://localhost:3000
+  email:
+    provider: brevo
+  auth:
+    # Base64-encoded 48-byte dummy key for tests only
+    tokenSecret: dGVzdC1qd3Qtc2VjcmV0LWtleS1mb3ItaW50ZWdyYXRpb24tdGVzdHMtMjU2Yml0cw==
+
+authorize:
+  http-request:
+    allowedOrigins: http://localhost:3000
+
+brevo:
+  api-key: ""
+
+paypal:
+  client-id: test-paypal-client-id
+  client-secret: test-paypal-client-secret
+  mode: sandbox

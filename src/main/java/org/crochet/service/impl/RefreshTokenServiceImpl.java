@@ -5,7 +5,7 @@ import org.crochet.exception.ResourceNotFoundException;
 import org.crochet.exception.TokenException;
 import org.crochet.model.RefreshToken;
 import org.crochet.properties.AppProperties;
-import org.crochet.repository.RefreshTokenRepo;
+import org.crochet.repository.RefreshTokenRepository;
 import org.crochet.repository.UserRepository;
 import org.crochet.service.RefreshTokenService;
 import org.springframework.stereotype.Service;
@@ -18,21 +18,21 @@ import java.util.UUID;
 
 @Service
 public class RefreshTokenServiceImpl implements RefreshTokenService {
-    private final RefreshTokenRepo refreshTokenRepo;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
     private final AppProperties appProps;
 
     /**
      * Constructor for RefreshTokenServiceImpl
      *
-     * @param refreshTokenRepo RefreshTokenRepo
-     * @param userRepository    UserRepository
-     * @param appProps         AppProperties
+     * @param refreshTokenRepository RefreshTokenRepository
+     * @param userRepository         UserRepository
+     * @param appProps               AppProperties
      */
-    public RefreshTokenServiceImpl(RefreshTokenRepo refreshTokenRepo,
+    public RefreshTokenServiceImpl(RefreshTokenRepository refreshTokenRepository,
                                    UserRepository userRepository,
                                    AppProperties appProps) {
-        this.refreshTokenRepo = refreshTokenRepo;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.userRepository = userRepository;
         this.appProps = appProps;
     }
@@ -40,7 +40,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     @Override
     @Transactional(readOnly = true)
     public Optional<RefreshToken> findActiveToken(String userId) {
-        return refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
+        return refreshTokenRepository.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
                 userId,
                 LocalDateTime.now());
     }
@@ -74,13 +74,13 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
                 .user(user)
                 .build();
         revokeAllRefreshTokens(user.getId());
-        return refreshTokenRepo.save(refreshToken);
+        return refreshTokenRepository.save(refreshToken);
     }
 
     @Override
     @Transactional(noRollbackFor = TokenException.class)
     public RefreshToken rotateRefreshToken(String token) {
-        var currentToken = refreshTokenRepo.findByTokenForUpdate(token)
+        var currentToken = refreshTokenRepository.findByTokenForUpdate(token)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.REFRESH_TOKEN_NOT_IN_DB.message(),
                         ResultCode.REFRESH_TOKEN_NOT_IN_DB.code()));
@@ -92,37 +92,37 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
                     ResultCode.MSG_REFRESH_TOKEN_REUSED.code());
         }
         if (!currentToken.getExpiresAt().isAfter(LocalDateTime.now())) {
-            refreshTokenRepo.delete(currentToken);
+            refreshTokenRepository.delete(currentToken);
             throw new TokenException(ResultCode.MSG_REFRESH_TOKEN_EXPIRED.message(),
                     ResultCode.MSG_REFRESH_TOKEN_EXPIRED.code());
         }
 
         currentToken.setRevoked(true);
-        refreshTokenRepo.save(currentToken);
+        refreshTokenRepository.save(currentToken);
         var rotatedToken = RefreshToken.builder()
                 .token(UUID.randomUUID().toString())
                 .expiresAt(currentToken.getExpiresAt())
                 .user(user)
                 .build();
-        return refreshTokenRepo.save(rotatedToken);
+        return refreshTokenRepository.save(rotatedToken);
     }
 
     @Override
     @Transactional
     public void revokeRefreshToken(String token) {
-        refreshTokenRepo.findByToken(token).ifPresent(refreshToken -> {
+        refreshTokenRepository.findByToken(token).ifPresent(refreshToken -> {
             refreshToken.setRevoked(true);
-            refreshTokenRepo.save(refreshToken);
+            refreshTokenRepository.save(refreshToken);
         });
     }
 
     @Override
     @Transactional
     public void revokeAllRefreshTokens(String userId) {
-        var validRefreshTokens = refreshTokenRepo.findAllValidRefreshTokenByUserId(userId);
+        var validRefreshTokens = refreshTokenRepository.findAllValidRefreshTokenByUserId(userId);
         validRefreshTokens.forEach(token -> {
             token.setRevoked(true);
-            refreshTokenRepo.save(token);
+            refreshTokenRepository.save(token);
         });
     }
 
@@ -132,11 +132,11 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     @Override
     @Transactional
     public void deleteExpiredRefreshTokens() {
-        var refreshTokens = refreshTokenRepo.findAll()
+        var refreshTokens = refreshTokenRepository.findAll()
                 .stream()
                 .filter(RefreshToken::isRevoked)
                 .filter(token -> token.getExpiresAt().isBefore(LocalDateTime.now()))
                 .toList();
-        refreshTokenRepo.deleteAll(refreshTokens);
+        refreshTokenRepository.deleteAll(refreshTokens);
     }
 }

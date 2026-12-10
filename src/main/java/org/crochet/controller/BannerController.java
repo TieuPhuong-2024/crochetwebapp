@@ -1,6 +1,7 @@
 package org.crochet.controller;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import org.crochet.payload.request.BannerRequest;
 import org.crochet.payload.response.BannerResponse;
 import org.crochet.payload.response.ResponseData;
@@ -30,7 +31,7 @@ public class BannerController {
     @SecurityRequirement(name = "BearerAuth")
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping
-    public ResponseData<List<BannerResponse>> batchInsertOrUpdate(@RequestBody List<BannerRequest> requests) {
+    public ResponseData<List<BannerResponse>> batchInsertOrUpdate(@Valid @RequestBody List<BannerRequest> requests) {
         var res = bannerService.batchInsertOrUpdate(requests);
         return ResponseUtil.success(res, HttpStatus.CREATED);
     }

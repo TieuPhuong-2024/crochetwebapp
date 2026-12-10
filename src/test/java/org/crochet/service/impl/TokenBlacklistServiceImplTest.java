@@ -3,7 +3,7 @@ package org.crochet.service.impl;
 import jakarta.persistence.EntityManagerFactory;
 import org.crochet.model.TokenBlacklist;
 import org.crochet.properties.AppProperties;
-import org.crochet.repository.TokenBlacklistRepo;
+import org.crochet.repository.TokenBlacklistRepository;
 import org.crochet.service.TokenBlacklistService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,7 +44,7 @@ class TokenBlacklistServiceImplTest {
     private static LocalContainerEntityManagerFactoryBean factory;
     private static EntityManagerFactory emf;
     private static JpaTransactionManager manager;
-    private static TokenBlacklistRepo repository;
+    private static TokenBlacklistRepository repository;
     private static TransactionTemplate tx;
     private static JdbcTemplate jdbc;
 
@@ -75,7 +75,7 @@ class TokenBlacklistServiceImplTest {
         manager.afterPropertiesSet();
         tx = new TransactionTemplate(manager);
         repository = new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(emf))
-                .getRepository(TokenBlacklistRepo.class);
+                .getRepository(TokenBlacklistRepository.class);
         jdbc = new JdbcTemplate(dataSource);
     }
 

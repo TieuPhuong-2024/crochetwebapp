@@ -8,7 +8,7 @@ import org.crochet.exception.ResourceNotFoundException;
 import org.crochet.mapper.PaginationMapper;
 import org.crochet.mapper.ProductMapper;
 import org.crochet.model.Product;
-import org.crochet.model.Settings;
+import org.crochet.model.Setting;
 import org.crochet.payload.request.ProductRequest;
 import org.crochet.payload.response.PaginationResponse;
 import org.crochet.payload.response.ProductResponse;
@@ -19,7 +19,7 @@ import org.crochet.service.CategoryService;
 import org.crochet.service.ProductService;
 import org.crochet.service.UploadLifecycleService;
 import org.crochet.util.ObjectUtils;
-import org.crochet.util.SettingsUtil;
+import org.crochet.util.SettingUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
 public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepo;
     private final CategoryService categoryService;
-    private final SettingsUtil settingsUtil;
+    private final SettingUtil settingUtil;
     private final CommentRepository commentRepository;
     private final LikeRepository likeRepository;
     private final UploadLifecycleService uploads;
@@ -159,19 +159,19 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     @Override
     public List<ProductResponse> getLimitedProducts() {
-        Map<String, Settings> settingsMap = settingsUtil.getSettingsMap();
+        Map<String, Setting> settingsMap = settingUtil.getSettingsMap();
         if (settingsMap.isEmpty()) {
             return Collections.emptyList();
         }
         var direction = settingsMap.getOrDefault(
                 "homepage.product.direction",
-                new Settings("homepage.product.direction", "desc")).getValue();
+                new Setting("homepage.product.direction", "desc")).getValue();
         var orderBy = settingsMap.getOrDefault(
                 "homepage.product.orderBy",
-                new Settings("homepage.product.orderBy", "createdDate")).getValue();
+                new Setting("homepage.product.orderBy", "createdDate")).getValue();
         var limit = settingsMap.getOrDefault(
                 "homepage.product.limit",
-                new Settings("homepage.product.limit", "12")).getValue();
+                new Setting("homepage.product.limit", "12")).getValue();
         Sort sort = Sort.by(Sort.Direction.fromString(direction), orderBy);
         Pageable pageable = PageRequest.of(0, Integer.parseInt(limit), sort);
         List<ProductResponse> products = productRepo.findLimitedNumProduct(pageable);

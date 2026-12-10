@@ -49,7 +49,7 @@ public class UserProfileController {
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = UserProfileResponse.class)))
     @PutMapping
-    public ResponseData<UserProfileResponse> updateUserProfile(@RequestBody UserProfileRequest request) {
+    public ResponseData<UserProfileResponse> updateUserProfile(@Valid @RequestBody UserProfileRequest request) {
         var res = userProfileService.updateUserProfile(request);
         return ResponseUtil.success(res, "Update user profile success");
     }

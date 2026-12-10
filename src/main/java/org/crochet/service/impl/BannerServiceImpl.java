@@ -9,8 +9,8 @@ import org.crochet.model.File;
 import org.crochet.service.UploadLifecycleService;
 import org.crochet.payload.request.BannerRequest;
 import org.crochet.payload.response.BannerResponse;
-import org.crochet.repository.BannerRepo;
-import org.crochet.repository.BannerTypeRepo;
+import org.crochet.repository.BannerRepository;
+import org.crochet.repository.BannerTypeRepository;
 import org.crochet.service.BannerService;
 import org.crochet.util.ObjectUtils;
 import org.springframework.stereotype.Service;
@@ -23,20 +23,20 @@ import java.util.List;
 @Slf4j
 @Service
 public class BannerServiceImpl implements BannerService {
-    private final BannerRepo bannerRepo;
-    private final BannerTypeRepo bannerTypeRepo;
+    private final BannerRepository bannerRepository;
+    private final BannerTypeRepository bannerTypeRepository;
     private final UploadLifecycleService uploads;
 
     /**
      * Constructor
      *
-     * @param bannerRepo     the banner repository
-     * @param bannerTypeRepo the banner type repository
+     * @param bannerRepository     the banner repository
+     * @param bannerTypeRepository the banner type repository
      */
-    public BannerServiceImpl(BannerRepo bannerRepo,
-            BannerTypeRepo bannerTypeRepo, UploadLifecycleService uploads) {
-        this.bannerRepo = bannerRepo;
-        this.bannerTypeRepo = bannerTypeRepo;
+    public BannerServiceImpl(BannerRepository bannerRepository,
+            BannerTypeRepository bannerTypeRepository, UploadLifecycleService uploads) {
+        this.bannerRepository = bannerRepository;
+        this.bannerTypeRepository = bannerTypeRepository;
         this.uploads = uploads;
     }
 
@@ -50,20 +50,20 @@ public class BannerServiceImpl implements BannerService {
     @Override
     public List<BannerResponse> batchInsertOrUpdate(List<BannerRequest> requests) {
         List<Banner> banners = new ArrayList<>();
-        List<Banner> existingBanners = bannerRepo.findAll();
+        List<Banner> existingBanners = bannerRepository.findAll();
         var references = new UploadLifecycleService.References();
 
         for (BannerRequest request : requests) {
             Banner banner;
             if (!ObjectUtils.hasText(request.getId())) {
-                var bannerType = bannerTypeRepo.findById(request.getBannerTypeId())
+                var bannerType = bannerTypeRepository.findById(request.getBannerTypeId())
                         .orElseThrow(() -> new ResourceNotFoundException(
                                 ResultCode.MSG_BANNER_TYPE_NOT_FOUND.message(),
                                 ResultCode.MSG_BANNER_TYPE_NOT_FOUND.code()));
                 banner = BannerMapper.INSTANCE.toEntity(request);
                 banner.setBannerType(bannerType);
             } else {
-                banner = bannerRepo.findById(request.getId())
+                banner = bannerRepository.findById(request.getId())
                         .orElseThrow(() -> new ResourceNotFoundException(
                                 ResultCode.MSG_BANNER_NOT_FOUND.message(),
                                 ResultCode.MSG_BANNER_NOT_FOUND.code()));
@@ -79,9 +79,9 @@ public class BannerServiceImpl implements BannerService {
 
         // Remove existing banners that are not in the new list
         existingBanners.removeAll(banners);
-        bannerRepo.deleteAll(existingBanners);
+        bannerRepository.deleteAll(existingBanners);
 
-        banners = bannerRepo.saveAll(banners);
+        banners = bannerRepository.saveAll(banners);
         return banners.stream().map(BannerMapper.INSTANCE::toResponse).toList();
     }
 
@@ -93,7 +93,7 @@ public class BannerServiceImpl implements BannerService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Override
     public List<BannerResponse> getAll() {
-        List<Banner> banners = bannerRepo.findActiveBanners();
+        List<Banner> banners = bannerRepository.findActiveBanners();
         return BannerMapper.INSTANCE.toResponses(banners);
     }
 }

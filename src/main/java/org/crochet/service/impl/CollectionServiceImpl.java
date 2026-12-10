@@ -5,13 +5,13 @@ import org.crochet.enums.ResultCode;
 import org.crochet.exception.BadRequestException;
 import org.crochet.exception.ForbiddenException;
 import org.crochet.exception.ResourceNotFoundException;
-import org.crochet.model.ColFrep;
 import org.crochet.model.Collection;
+import org.crochet.model.CollectionFreePattern;
 import org.crochet.model.FreePattern;
 import org.crochet.model.User;
 import org.crochet.payload.response.CollectionResponse;
-import org.crochet.repository.ColFrepRepo;
-import org.crochet.repository.CollectionRepo;
+import org.crochet.repository.CollectionFreePatternRepository;
+import org.crochet.repository.CollectionRepository;
 import org.crochet.repository.FreePatternRepository;
 import org.crochet.service.CollectionAvatarService;
 import org.crochet.service.CollectionService;
@@ -27,9 +27,9 @@ import java.util.List;
 @RequiredArgsConstructor
 @Transactional
 public class CollectionServiceImpl implements CollectionService {
-    private final CollectionRepo collectionRepo;
+    private final CollectionRepository collectionRepository;
     private final FreePatternRepository freePatternRepository;
-    private final ColFrepRepo colFrepRepo;
+    private final CollectionFreePatternRepository collectionFreePatternRepository;
     private final CollectionAvatarService avatarService;
 
     /**
@@ -43,12 +43,12 @@ public class CollectionServiceImpl implements CollectionService {
     public void addFreePatternToCollection(String collectionId, String freePatternId) {
         var userId = getCurrentUserId();
 
-        if (colFrepRepo.existsByFreePatternAndUserOptimized(freePatternId, userId)) {
+        if (collectionFreePatternRepository.existsByFreePatternAndUserOptimized(freePatternId, userId)) {
             throw new BadRequestException("Free pattern already exists in user collections");
         }
 
         // Get collection with user pre-fetched (avoids extra LAZY load query)
-        var collection = collectionRepo.findColById(collectionId)
+        var collection = collectionRepository.findColById(collectionId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_COLLECTION_NOT_FOUND.message(),
                         ResultCode.MSG_COLLECTION_NOT_FOUND.code()));
@@ -61,17 +61,17 @@ public class CollectionServiceImpl implements CollectionService {
 
         // Check if this will be the first item in the collection to determine avatar
         // update
-        boolean isFirstItem = !colFrepRepo.existsByCollectionId(collectionId);
+        boolean isFirstItem = !collectionFreePatternRepository.existsByCollectionId(collectionId);
 
         FreePattern freePattern = freePatternRepository.findById(freePatternId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_FREE_PATTERN_NOT_FOUND.message(),
                         ResultCode.MSG_FREE_PATTERN_NOT_FOUND.code()));
 
-        ColFrep colFrep = new ColFrep();
-        colFrep.setCollection(collection);
-        colFrep.setFreePattern(freePattern);
-        colFrepRepo.save(colFrep);
+        CollectionFreePattern collectionFreePattern = new CollectionFreePattern();
+        collectionFreePattern.setCollection(collection);
+        collectionFreePattern.setFreePattern(freePattern);
+        collectionFreePatternRepository.save(collectionFreePattern);
 
         // Update avatar only if this is the first pattern added to the collection
         if (isFirstItem) {
@@ -93,7 +93,7 @@ public class CollectionServiceImpl implements CollectionService {
     public void createCollection(String name) {
         var user = requireCurrentUser();
 
-        if (collectionRepo.existsCollectionByName(user.getId(), name)) {
+        if (collectionRepository.existsCollectionByName(user.getId(), name)) {
             throw new BadRequestException("Collection name already exists");
         }
 
@@ -101,7 +101,7 @@ public class CollectionServiceImpl implements CollectionService {
         collection.setName(name);
         collection.setUser(user);
 
-        collectionRepo.save(collection);
+        collectionRepository.save(collection);
     }
 
     /**
@@ -115,11 +115,11 @@ public class CollectionServiceImpl implements CollectionService {
     public void updateCollection(String collectionId, String name) {
         var user = requireCurrentUser();
 
-        if (collectionRepo.existsCollectionByName(user.getId(), name)) {
+        if (collectionRepository.existsCollectionByName(user.getId(), name)) {
             throw new BadRequestException("Collection name already exists");
         }
 
-        int updated = collectionRepo.updateCollectionName(collectionId, user.getId(), name);
+        int updated = collectionRepository.updateCollectionName(collectionId, user.getId(), name);
         if (updated == 0) {
             throw new ResourceNotFoundException(
                     ResultCode.MSG_COLLECTION_NOT_FOUND.message(),
@@ -136,11 +136,11 @@ public class CollectionServiceImpl implements CollectionService {
     @CacheEvict(value = "userCollections", key = "#root.target.getCurrentUserId()")
     public void removeFreePatternFromCollection(String freePatternId) {
         var user = requireCurrentUser();
-        var collection = colFrepRepo.findCollectionByUserAndFreePattern(user.getId(), freePatternId)
+        var collection = collectionFreePatternRepository.findCollectionByUserAndFreePattern(user.getId(), freePatternId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_COLLECTION_NOT_FOUND.message(),
                         ResultCode.MSG_COLLECTION_NOT_FOUND.code()));
-        colFrepRepo.removeByFreePatternAndCollectionId(freePatternId, collection.getId());
+        collectionFreePatternRepository.removeByFreePatternAndCollectionId(freePatternId, collection.getId());
         avatarService.updateAvatarFromNextPattern(collection);
     }
 
@@ -153,7 +153,7 @@ public class CollectionServiceImpl implements CollectionService {
     @Override
     @Transactional(readOnly = true)
     public CollectionResponse getCollectionById(String userId, String collectionId) {
-        return collectionRepo.getColById(userId, collectionId)
+        return collectionRepository.getColById(userId, collectionId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ResultCode.MSG_COLLECTION_NOT_FOUND.message(),
                         ResultCode.MSG_COLLECTION_NOT_FOUND.code()));
@@ -163,7 +163,7 @@ public class CollectionServiceImpl implements CollectionService {
     @Transactional(readOnly = true)
     @Cacheable(value = "userCollections", key = "#userId")
     public List<CollectionResponse> getAllByUserId(String userId) {
-        return collectionRepo.getAllByUserId(userId);
+        return collectionRepository.getAllByUserId(userId);
     }
 
     /**
@@ -182,7 +182,7 @@ public class CollectionServiceImpl implements CollectionService {
     public void deleteCollection(String collectionId) {
         var user = requireCurrentUser();
 
-        int deleted = collectionRepo.deleteByIdAndUserId(collectionId, user.getId());
+        int deleted = collectionRepository.deleteByIdAndUserId(collectionId, user.getId());
         if (deleted == 0) {
             throw new ResourceNotFoundException(
                     ResultCode.MSG_COLLECTION_NOT_FOUND.message(),

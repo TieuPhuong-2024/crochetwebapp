@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import org.crochet.constant.AppConstant;
 import org.crochet.model.FreePattern;
 import org.crochet.model.User;
@@ -114,7 +115,7 @@ public class UserController {
     @PutMapping
     @SecurityRequirement(name = "BearerAuth")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseData<String> updateUser(@RequestBody UserUpdateRequest request) {
+    public ResponseData<String> updateUser(@Valid @RequestBody UserUpdateRequest request) {
         userService.updateUser(request);
         return ResponseUtil.success("User updated successfully");
     }
@@ -214,7 +215,7 @@ public class UserController {
                     required = false) String sortDir,
             @PathVariable("userId") String userId,
             @PathVariable("collection_id") String collectionId) {
-        var response = freePatternService.getFrepsByCollectionId(userId, collectionId, pageNo, pageSize, sortBy, sortDir);
+        var response = freePatternService.getFreePatternsByCollectionId(userId, collectionId, pageNo, pageSize, sortBy, sortDir);
         return ResponseUtil.success(response);
     }
 

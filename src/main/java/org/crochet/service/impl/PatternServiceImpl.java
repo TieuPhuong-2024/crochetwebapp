@@ -8,7 +8,7 @@ import org.crochet.exception.ResourceNotFoundException;
 import org.crochet.mapper.PaginationMapper;
 import org.crochet.mapper.PatternMapper;
 import org.crochet.model.Pattern;
-import org.crochet.model.Settings;
+import org.crochet.model.Setting;
 import org.crochet.payload.request.PatternRequest;
 import org.crochet.payload.response.PaginationResponse;
 import org.crochet.payload.response.PatternResponse;
@@ -19,7 +19,7 @@ import org.crochet.service.PatternService;
 import org.crochet.service.UploadLifecycleService;
 import org.crochet.service.PermissionService;
 import org.crochet.util.ObjectUtils;
-import org.crochet.util.SettingsUtil;
+import org.crochet.util.SettingUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -41,7 +41,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PatternServiceImpl implements PatternService {
     private final PatternRepository patternRepo;
-    private final SettingsUtil settingsUtil;
+    private final SettingUtil settingUtil;
     private final PermissionService permissionService;
     private final CategoryService categoryService;
     private final UploadLifecycleService uploads;
@@ -116,19 +116,19 @@ public class PatternServiceImpl implements PatternService {
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     @Override
     public List<PatternResponse> getLimitedPatterns() {
-        Map<String, Settings> settingsMap = settingsUtil.getSettingsMap();
+        Map<String, Setting> settingsMap = settingUtil.getSettingsMap();
         if (settingsMap.isEmpty()) {
             return Collections.emptyList();
         }
         var direction = settingsMap.getOrDefault(
                 "homepage.pattern.direction",
-                new Settings("homepage.pattern.direction", "desc")).getValue();
+                new Setting("homepage.pattern.direction", "desc")).getValue();
         var orderBy = settingsMap.getOrDefault(
                 "homepage.pattern.orderBy",
-                new Settings("homepage.pattern.orderBy", "createdDate")).getValue();
+                new Setting("homepage.pattern.orderBy", "createdDate")).getValue();
         var limit = settingsMap.getOrDefault(
                 "homepage.pattern.limit",
-                new Settings("homepage.pattern.limit", "12")).getValue();
+                new Setting("homepage.pattern.limit", "12")).getValue();
         Sort sort = Sort.by(Sort.Direction.fromString(direction), orderBy);
         Pageable pageable = PageRequest.of(0, Integer.parseInt(limit), sort);
         return patternRepo.findLimitedNumPattern(pageable);

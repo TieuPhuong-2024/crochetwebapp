@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
-public interface VideoPopupListRepo extends JpaRepository<VideoPopupList, String> {
+public interface VideoPopupListRepository extends JpaRepository<VideoPopupList, String> {
     List<VideoPopupList> findByActiveTrueOrderByCreatedDateDesc();
 
     List<VideoPopupList> findAllByOrderByCreatedDateDesc();

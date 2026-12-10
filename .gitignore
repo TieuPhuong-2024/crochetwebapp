@@ -165,5 +165,6 @@ gradle-app.setting
 # Ignore environment file
 .env
 .env.*
+!.env.example
 /secrets.txt
 liquibase.properties

@@ -1,6 +1,7 @@
 package org.crochet.controller;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import org.crochet.enums.ResultCode;
 import org.crochet.payload.request.BannerTypeRequest;
 import org.crochet.payload.response.BannerTypeResponse;
@@ -33,7 +34,7 @@ public class BannerTypeController {
 
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping
-    public ResponseData<BannerTypeResponse> createOrUpdate(@RequestBody BannerTypeRequest request) {
+    public ResponseData<BannerTypeResponse> createOrUpdate(@Valid @RequestBody BannerTypeRequest request) {
         var res = bannerTypeService.createOrUpdate(request);
         return ResponseUtil.success(res);
     }

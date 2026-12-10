@@ -8,6 +8,7 @@ import org.crochet.payload.response.ResponseData;
 import org.crochet.util.ResponseUtil;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -196,6 +198,16 @@ public class ApiExceptionHandler {
         int code = ex.getMessageCode() != 0 ? ex.getMessageCode() : HttpStatus.INTERNAL_SERVER_ERROR.value();
         log.warn("Email service error at [{}] - code {}: {}", request.getRequestURI(), code, ex.getMessage(), ex);
         return ResponseUtil.error(code, ex.getMessage());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ResponseData<Object>> handleResponseStatusException(
+            ResponseStatusException ex, HttpServletRequest request) {
+        int statusCode = ex.getStatusCode().value();
+        String message = ex.getReason() == null ? "Request failed" : ex.getReason();
+        log.warn("Response status exception at [{}] - status {}: {}", request.getRequestURI(), statusCode, message);
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(ResponseUtil.error(statusCode, message));
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)

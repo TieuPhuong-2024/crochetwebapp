@@ -5,6 +5,6 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
 
-public interface FreePatternRepoCustom {
+public interface FreePatternRepositoryCustom {
     List<String> findAllIds(Specification<FreePattern> spec);
 }
