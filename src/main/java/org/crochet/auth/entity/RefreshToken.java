@@ -36,6 +36,12 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "revoked", columnDefinition = "BOOLEAN DEFAULT FALSE")
     public boolean revoked;
 
+    @Column(name = "replacement_token", length = 36)
+    private String replacementToken;
+
+    @Column(name = "rotated_at")
+    private LocalDateTime rotatedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false)
     private User user;

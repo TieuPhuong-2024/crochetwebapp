@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261210-refresh-token-rotation-retry
+      author: tieuphuongcrochet
+      changes:
+        - addColumn:
+            tableName: refresh_token
+            columns:
+              - column:
+                  name: replacement_token
+                  type: VARCHAR(36)
+              - column:
+                  name: rotated_at
+                  type: DATETIME(6)

@@ -17,6 +17,8 @@ import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
+    private static final long ROTATION_RETRY_SECONDS = 60;
+
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
     private final AppProperties appProps;
@@ -79,33 +81,52 @@ public class RefreshTokenService {
                         ResultCode.REFRESH_TOKEN_NOT_IN_DB.message(),
                         ResultCode.REFRESH_TOKEN_NOT_IN_DB.code()));
         var user = currentToken.getUser();
+        var now = LocalDateTime.now();
 
-        if (currentToken.isRevoked()) {
-            revokeAllRefreshTokens(user.getId());
-            throw new TokenException(ResultCode.MSG_REFRESH_TOKEN_REUSED.message(),
-                    ResultCode.MSG_REFRESH_TOKEN_REUSED.code());
-        }
-        if (!currentToken.getExpiresAt().isAfter(LocalDateTime.now())) {
+        if (!currentToken.getExpiresAt().isAfter(now)) {
             refreshTokenRepository.delete(currentToken);
             throw new TokenException(ResultCode.MSG_REFRESH_TOKEN_EXPIRED.message(),
                     ResultCode.MSG_REFRESH_TOKEN_EXPIRED.code());
         }
+        if (currentToken.isRevoked()) {
+            var replacement = findReplacementForRetry(currentToken, now);
+            if (replacement.isPresent()) {
+                return replacement.get();
+            }
+            revokeAllRefreshTokens(user.getId());
+            throw new TokenException(ResultCode.MSG_REFRESH_TOKEN_REUSED.message(),
+                    ResultCode.MSG_REFRESH_TOKEN_REUSED.code());
+        }
 
-        currentToken.setRevoked(true);
-        refreshTokenRepository.save(currentToken);
         var rotatedToken = RefreshToken.builder()
                 .token(UUID.randomUUID().toString())
                 .expiresAt(currentToken.getExpiresAt())
                 .user(user)
                 .build();
+        currentToken.setRevoked(true);
+        currentToken.setReplacementToken(rotatedToken.getToken());
+        currentToken.setRotatedAt(now);
+        refreshTokenRepository.save(currentToken);
         return refreshTokenRepository.save(rotatedToken);
+    }
+
+    private Optional<RefreshToken> findReplacementForRetry(RefreshToken token, LocalDateTime now) {
+        if (token.getReplacementToken() == null || token.getRotatedAt() == null
+                || !now.isBefore(token.getRotatedAt().plusSeconds(ROTATION_RETRY_SECONDS))) {
+            return Optional.empty();
+        }
+
+        return refreshTokenRepository.findByTokenForUpdate(token.getReplacementToken())
+                .filter(replacement -> !replacement.isRevoked() && replacement.getExpiresAt().isAfter(now));
     }
 
     @Transactional
     public void revokeRefreshToken(String token) {
-        refreshTokenRepository.findByToken(token).ifPresent(refreshToken -> {
-            refreshToken.setRevoked(true);
-            refreshTokenRepository.save(refreshToken);
+        refreshTokenRepository.findByTokenForUpdate(token).ifPresent(refreshToken -> {
+            var tokenToRevoke = findReplacementForRetry(refreshToken, LocalDateTime.now())
+                    .orElse(refreshToken);
+            tokenToRevoke.setRevoked(true);
+            refreshTokenRepository.save(tokenToRevoke);
         });
     }
 

@@ -23,3 +23,6 @@ databaseChangeLog:
   - include:
       file: ../migration/20261111-upload-asset-lifecycle.yaml
       relativeToChangelogFile: true
+  - include:
+      file: ../migration/20261210-refresh-token-rotation-retry.yaml
+      relativeToChangelogFile: true

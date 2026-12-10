@@ -109,8 +109,41 @@ class RefreshTokenServiceTest {
         assertThat(rotated.getToken()).isNotEqualTo("old-token");
         assertThat(rotated.getExpiresAt()).isEqualTo(expiresAt);
         assertThat(current.isRevoked()).isTrue();
+        assertThat(current.getReplacementToken()).isEqualTo(rotated.getToken());
+        assertThat(current.getRotatedAt()).isNotNull();
         verify(refreshTokenRepository).save(current);
         verify(refreshTokenRepository).save(rotated);
+    }
+
+    @Test
+    void rotateRefreshToken_recentDuplicate_returnsSameReplacement() {
+        var expiresAt = LocalDateTime.now().plusDays(1);
+        var current = RefreshToken.builder().token("old-token").expiresAt(expiresAt).user(user()).build();
+        when(refreshTokenRepository.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
+        when(refreshTokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var replacement = refreshTokenService.rotateRefreshToken("old-token");
+        when(refreshTokenRepository.findByTokenForUpdate(replacement.getToken()))
+                .thenReturn(Optional.of(replacement));
+
+        assertThat(refreshTokenService.rotateRefreshToken("old-token")).isSameAs(replacement);
+        assertThat(replacement.isRevoked()).isFalse();
+        verify(refreshTokenRepository).save(current);
+        verify(refreshTokenRepository).save(replacement);
+        verify(refreshTokenRepository, never()).findAllValidRefreshTokenByUserId(any());
+    }
+
+    @Test
+    void rotateRefreshToken_oldDuplicate_rejectsReplay() {
+        var current = RefreshToken.builder().token("old-token").user(user())
+                .expiresAt(LocalDateTime.now().plusDays(1)).revoked(true)
+                .replacementToken("replacement").rotatedAt(LocalDateTime.now().minusMinutes(2)).build();
+        when(refreshTokenRepository.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
+
+        assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken("old-token"))
+                .isInstanceOfSatisfying(TokenException.class, error ->
+                        assertThat(error.getMessageCode()).isEqualTo(ResultCode.MSG_REFRESH_TOKEN_REUSED.code()));
+        verify(refreshTokenRepository, never()).findByTokenForUpdate("replacement");
     }
 
     @Test
@@ -155,11 +188,26 @@ class RefreshTokenServiceTest {
 
     @Test
     void revokeRefreshToken_missingToken_isIdempotent() {
-        when(refreshTokenRepository.findByToken("missing")).thenReturn(Optional.empty());
+        when(refreshTokenRepository.findByTokenForUpdate("missing")).thenReturn(Optional.empty());
 
         assertThatCode(() -> refreshTokenService.revokeRefreshToken("missing")).doesNotThrowAnyException();
 
         verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void revokeRefreshToken_recentlyRotatedToken_revokesReplacement() {
+        var expiresAt = LocalDateTime.now().plusDays(1);
+        var current = RefreshToken.builder().token("old-token").user(user()).expiresAt(expiresAt)
+                .revoked(true).replacementToken("replacement").rotatedAt(LocalDateTime.now()).build();
+        var replacement = RefreshToken.builder().token("replacement").expiresAt(expiresAt).build();
+        when(refreshTokenRepository.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
+        when(refreshTokenRepository.findByTokenForUpdate("replacement")).thenReturn(Optional.of(replacement));
+
+        refreshTokenService.revokeRefreshToken("old-token");
+
+        assertThat(replacement.isRevoked()).isTrue();
+        verify(refreshTokenRepository).save(replacement);
     }
 
     @Test
