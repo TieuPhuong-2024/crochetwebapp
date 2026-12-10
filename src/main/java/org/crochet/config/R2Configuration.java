@@ -1,7 +1,7 @@
 package org.crochet.config;
 
-import org.crochet.properties.R2Properties;
-import org.crochet.service.R2StorageClient;
+import org.crochet.config.properties.R2Properties;
+import org.crochet.media.service.R2StorageClient;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -1,8 +1,8 @@
 package org.crochet.config;
 
 import lombok.RequiredArgsConstructor;
-import org.crochet.constant.AppConstant;
-import org.crochet.properties.AuthorizeHttpRequestProperties;
+import org.crochet.common.constant.AppConstant;
+import org.crochet.config.properties.AuthorizeHttpRequestProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;

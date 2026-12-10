@@ -2,8 +2,8 @@ package org.crochet.config;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.crochet.constant.AppConstant;
-import org.crochet.properties.AuthorizeHttpRequestProperties;
+import org.crochet.common.constant.AppConstant;
+import org.crochet.config.properties.AuthorizeHttpRequestProperties;
 import org.crochet.security.CustomUserDetailsService;
 import org.crochet.security.RestAccessDeniedHandler;
 import org.crochet.security.RestAuthenticationEntryPoint;
