@@ -3,10 +3,11 @@ package org.crochet.content.setting;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 
 import java.util.Map;
 import java.util.function.Function;
-import org.crochet.common.util.ObjectUtils;
+import java.util.stream.Collectors;
 
 @Component
 public class SettingUtil {
@@ -25,10 +26,11 @@ public class SettingUtil {
     @Cacheable(value = "settings", key = "'allSettings'")
     public Map<String, Setting> getSettingsMap() {
         var settings = settingRepository.findSettings();
-        if (ObjectUtils.isEmpty(settings)) {
+        if (CollectionUtils.isEmpty(settings)) {
             return Map.of();
         }
-        return ObjectUtils.toMap(settings, Setting::getKey, Function.identity());
+        return settings.stream()
+                .collect(Collectors.toMap(Setting::getKey, Function.identity(), (first, second) -> first));
     }
 
     /**

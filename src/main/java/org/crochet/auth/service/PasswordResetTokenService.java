@@ -1,14 +1,87 @@
 package org.crochet.auth.service;
 
 import org.crochet.auth.entity.PasswordResetToken;
+import org.crochet.auth.repository.PasswordResetTokenRepository;
+import org.crochet.common.enums.ResultCode;
+import org.crochet.common.exception.ResourceNotFoundException;
 import org.crochet.user.entity.User;
+import org.springframework.stereotype.Service;
 
-public interface PasswordResetTokenService {
-    PasswordResetToken createOrUpdatePasswordResetToken(User user);
+import java.time.LocalDateTime;
+import java.util.UUID;
 
-    String getEmailByToken(String token);
+@Service
+public class PasswordResetTokenService {
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
 
-    void deletePasswordToken(PasswordResetToken token);
+    /**
+     * Constructor
+     *
+     * @param passwordResetTokenRepository PasswordResetTokenRepository
+     */
+    public PasswordResetTokenService(PasswordResetTokenRepository passwordResetTokenRepository) {
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
+    }
 
-    PasswordResetToken getPasswordResetToken(String token);
+    /**
+     * Create or update password reset token
+     *
+     * @param user User
+     * @return PasswordResetToken
+     */
+    public PasswordResetToken createOrUpdatePasswordResetToken(User user) {
+        var passwordResetToken = passwordResetTokenRepository.findByUser(user)
+                .orElse(null);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expirationTime = now.plusMinutes(15);
+        if (passwordResetToken == null) {
+            // Create a new token
+            String token = UUID.randomUUID().toString();
+            passwordResetToken = PasswordResetToken.builder()
+                    .token(token)
+                    .expiresAt(expirationTime)
+                    .user(user)
+                    .build();
+        } else {
+            passwordResetToken.setExpiresAt(expirationTime);
+        }
+        return passwordResetTokenRepository.save(passwordResetToken);
+    }
+
+    /**
+     * Get email by token
+     *
+     * @param token String
+     * @return String
+     */
+    public String getEmailByToken(String token) {
+        return passwordResetTokenRepository.findEmailByToken(token)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(ResultCode.MSG_USER_NOT_FOUND_WITH_TOKEN.message(),
+                                ResultCode.MSG_USER_NOT_FOUND_WITH_TOKEN.code())
+                );
+    }
+
+    /**
+     * Delete password reset token
+     *
+     * @param token PasswordResetToken
+     */
+    public void deletePasswordToken(PasswordResetToken token) {
+        passwordResetTokenRepository.delete(token);
+    }
+
+    /**
+     * Get password reset token
+     *
+     * @param token String
+     * @return PasswordResetToken
+     */
+    public PasswordResetToken getPasswordResetToken(String token) {
+        return passwordResetTokenRepository.findByToken(token)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(ResultCode.MSG_PASSWORD_RESET_TOKEN_NOT_FOUND.message(),
+                                ResultCode.MSG_PASSWORD_RESET_TOKEN_NOT_FOUND.code())
+                );
+    }
 }

@@ -1,10 +1,9 @@
-package org.crochet.auth.service.impl;
+package org.crochet.auth.service;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.crochet.auth.entity.TokenBlacklist;
-import org.crochet.config.properties.AppProperties;
 import org.crochet.auth.repository.TokenBlacklistRepository;
-import org.crochet.auth.service.TokenBlacklistService;
+import org.crochet.config.properties.AppProperties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,9 +37,9 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Isolated H2 MySQL-mode transaction test for TokenBlacklistServiceImpl.
+ * Isolated H2 MySQL-mode transaction test for TokenBlacklistService.
  */
-class TokenBlacklistServiceImplTest {
+class TokenBlacklistServiceTest {
     private static LocalContainerEntityManagerFactoryBean factory;
     private static EntityManagerFactory emf;
     private static JpaTransactionManager manager;
@@ -90,7 +89,7 @@ class TokenBlacklistServiceImplTest {
         AuditorAware<String> auditorAware = () -> Optional.of("user-1");
         var appProperties = new AppProperties();
         appProperties.getAuth().setTokenExpirationMs(900_000L);
-        service = transactional(new TokenBlacklistServiceImpl(repository, auditorAware, appProperties));
+        service = transactional(new TokenBlacklistService(repository, auditorAware, appProperties));
     }
 
     @Test

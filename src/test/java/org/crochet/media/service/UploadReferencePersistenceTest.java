@@ -31,8 +31,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
-import org.crochet.content.banner.BannerServiceImpl;
-import org.crochet.user.service.impl.UserProfileServiceImpl;
+import org.crochet.content.banner.BannerService;
+import org.crochet.user.service.UserProfileService;
 
 @ExtendWith(MockitoExtension.class)
 class UploadReferencePersistenceTest {
@@ -44,8 +44,8 @@ class UploadReferencePersistenceTest {
     @Mock private UserProfileRepository profiles;
     @Mock private UserRepository users;
     @Mock private PasswordEncoder passwords;
-    @InjectMocks private BannerServiceImpl bannerService;
-    @InjectMocks private UserProfileServiceImpl profileService;
+    @InjectMocks private BannerService bannerService;
+    @InjectMocks private UserProfileService profileService;
 
     @AfterEach
     void clearSecurityContext() {

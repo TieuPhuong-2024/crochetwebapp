@@ -1,17 +1,15 @@
-package org.crochet.auth.service.impl;
+package org.crochet.auth.service;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.crochet.auth.dto.LoginRequest;
+import org.crochet.auth.dto.SignUpRequest;
+import org.crochet.auth.entity.RefreshToken;
+import org.crochet.common.enums.ResultCode;
+import org.crochet.common.exception.EmailVerificationException;
 import org.crochet.common.exception.TokenException;
 import org.crochet.common.exception.UnauthorizedException;
-import org.crochet.auth.entity.RefreshToken;
-import org.crochet.user.entity.User;
 import org.crochet.user.dto.UserResponse;
-import org.crochet.auth.service.ConfirmTokenService;
-import org.crochet.infrastructure.email.EmailSender;
-import org.crochet.auth.service.JwtTokenService;
-import org.crochet.auth.service.PasswordResetTokenService;
-import org.crochet.auth.service.RefreshTokenService;
-import org.crochet.auth.service.TokenBlacklistService;
+import org.crochet.user.entity.User;
 import org.crochet.user.service.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -35,16 +33,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class AuthServiceImplTest {
+class AuthServiceTest {
 
     @Mock
-    private ConfirmTokenService confirmTokenService;
-    @Mock
-    private PasswordResetTokenService passwordResetTokenService;
-    @Mock
     private UserService userService;
-    @Mock
-    private EmailSender emailSender;
     @Mock
     private RefreshTokenService refreshTokenService;
     @Mock
@@ -52,14 +44,77 @@ class AuthServiceImplTest {
     @Mock
     private TokenBlacklistService tokenBlacklistService;
     @Mock
+    private EmailVerificationService emailVerificationService;
+    @Mock
     private HttpServletRequest request;
 
     @InjectMocks
-    private AuthServiceImpl authService;
+    private AuthService authService;
 
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void authenticateUser_verifiedUser_returnsAuthResponseWithTokens() {
+        var loginRequest = new LoginRequest();
+        loginRequest.setEmail("alice@example.com");
+        loginRequest.setPassword("secret");
+        loginRequest.setRememberMe(true);
+
+        var user = User.builder()
+                .id("user-1")
+                .email("alice@example.com")
+                .emailVerified(true)
+                .build();
+        var refreshToken = RefreshToken.builder().token("refresh-1").user(user).build();
+
+        when(userService.validateUserCredentials("alice@example.com", "secret")).thenReturn(user);
+        when(refreshTokenService.createRefreshToken("user-1", true)).thenReturn(refreshToken);
+        when(jwtTokenService.generateToken("user-1")).thenReturn("access-1");
+
+        var response = authService.authenticateUser(loginRequest);
+
+        assertThat(response.getUserId()).isEqualTo("user-1");
+        assertThat(response.getEmail()).isEqualTo("alice@example.com");
+        assertThat(response.getAccessToken()).isEqualTo("access-1");
+        assertThat(response.getRefreshToken()).isEqualTo("refresh-1");
+    }
+
+    @Test
+    void authenticateUser_unverifiedUser_throwsEmailVerificationException() {
+        var loginRequest = new LoginRequest();
+        loginRequest.setEmail("alice@example.com");
+        loginRequest.setPassword("secret");
+
+        var user = User.builder()
+                .id("user-1")
+                .email("alice@example.com")
+                .emailVerified(false)
+                .build();
+        when(userService.validateUserCredentials("alice@example.com", "secret")).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.authenticateUser(loginRequest))
+                .isInstanceOfSatisfying(EmailVerificationException.class, error ->
+                        assertThat(error.getMessageCode()).isEqualTo(ResultCode.MSG_EMAIL_NOT_VERIFIED.code()));
+
+        verify(refreshTokenService, never()).createRefreshToken(anyString(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void registerUser_createsUserAndDispatchesVerificationEmail() {
+        var signUpRequest = new SignUpRequest();
+        signUpRequest.setName("Alice");
+        signUpRequest.setEmail("alice@example.com");
+        signUpRequest.setPassword("secret");
+        var user = User.builder().id("user-1").email("alice@example.com").build();
+        when(userService.createUser(signUpRequest)).thenReturn(user);
+
+        authService.registerUser(signUpRequest);
+
+        verify(userService).createUser(signUpRequest);
+        verify(emailVerificationService).sendVerificationEmail(user, "alice@example.com");
     }
 
     @Test

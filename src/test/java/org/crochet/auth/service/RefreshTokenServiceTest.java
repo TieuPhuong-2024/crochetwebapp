@@ -1,12 +1,12 @@
-package org.crochet.auth.service.impl;
+package org.crochet.auth.service;
 
 import jakarta.persistence.LockModeType;
+import org.crochet.auth.entity.RefreshToken;
+import org.crochet.auth.repository.RefreshTokenRepository;
 import org.crochet.common.enums.ResultCode;
 import org.crochet.common.exception.TokenException;
-import org.crochet.auth.entity.RefreshToken;
-import org.crochet.user.entity.User;
 import org.crochet.config.properties.AppProperties;
-import org.crochet.auth.repository.RefreshTokenRepository;
+import org.crochet.user.entity.User;
 import org.crochet.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,7 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class RefreshTokenServiceImplTest {
+class RefreshTokenServiceTest {
 
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
@@ -39,7 +39,7 @@ class RefreshTokenServiceImplTest {
     private AppProperties appProps;
 
     @InjectMocks
-    private RefreshTokenServiceImpl refreshTokenService;
+    private RefreshTokenService refreshTokenService;
 
     @Test
     void ensureActiveRefreshToken_returnsExisting_whenPresent() {

@@ -1,24 +1,247 @@
 package org.crochet.catalog.product;
 
+import com.turkraft.springfilter.converter.FilterSpecification;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.crochet.catalog.category.CategoryService;
 import org.crochet.common.dto.PaginationResponse;
+import org.crochet.common.enums.ResultCode;
+import org.crochet.common.enums.TargetType;
+import org.crochet.common.exception.ResourceNotFoundException;
+import org.crochet.common.mapper.PaginationMapper;
+import org.crochet.content.setting.Setting;
+import org.crochet.content.setting.SettingUtil;
+import org.crochet.engagement.comment.CommentRepository;
+import org.crochet.engagement.interaction.LikeRepository;
+import org.crochet.media.service.UploadLifecycleService;
+import org.crochet.security.SecurityUtils;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
-public interface ProductService {
-    void createOrUpdate(ProductRequest request);
+/**
+ * ProductService class
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ProductService {
+    private final ProductRepository productRepo;
+    private final CategoryService categoryService;
+    private final SettingUtil settingUtil;
+    private final CommentRepository commentRepository;
+    private final LikeRepository likeRepository;
+    private final UploadLifecycleService uploads;
 
-    PaginationResponse<ProductResponse> getProducts(int offset, int limit, String sortBy, String sortDir, String categoryId, Specification<Product> spec);
+    /**
+     * Creates a new product or updates an existing one based on the provided
+     * {@link ProductRequest}.
+     * <p>
+     * If the product with the specified ID exists, its attributes will be updated.
+     * If no product with the specified ID is found, a new product will be created.
+     *
+     * @param request The {@link ProductRequest} containing information for creating
+     *                or updating the product.
+     */
+    @Transactional
+    public void createOrUpdate(ProductRequest request) {
+        Product product;
+        if (!StringUtils.hasText(request.getId())) {
+            var category = categoryService.findById(request.getCategoryId());
+            product = ProductMapper.INSTANCE.toEntity(request);
+            product.setCategory(category);
+        } else {
+            product = findById(request.getId());
+            ProductMapper.INSTANCE.update(request, product);
+        }
+        uploads.attach(new UploadLifecycleService.References()
+                .files(product.getImages())
+                .content(product.getContent(), product.getDescription()));
+        productRepo.save(product);
+    }
 
-    List<ProductResponse> getLimitedProducts();
+    /**
+     * Retrieves a paginated list of products based on the provided parameters.
+     *
+     * @param offset     The page number to retrieve (0-indexed).
+     * @param limit      The number of products to include in each page.
+     * @param sortBy     The attribute by which the products should be sorted.
+     * @param sortDir    The sorting direction, either "ASC" (ascending) or "DESC"
+     *                   (descending).
+     * @param categoryId Category id
+     * @param spec       Specification
+     * @return A {@link org.crochet.common.dto.PaginationResponse} containing
+     *         the paginated list of
+     *         products.
+     */
+    @SuppressWarnings("ConstantValue")
+    public PaginationResponse<ProductResponse> getProducts(int offset, int limit, String sortBy, String sortDir,
+            String categoryId, Specification<Product> spec) {
+        Sort sort = Sort.by(Sort.Direction.fromString(sortDir), sortBy);
+        Pageable pageable = PageRequest.of(offset, limit, sort);
+        Page<ProductResponse> menuPage;
+        var filter = ((FilterSpecification<Product>) spec).getFilter();
+        var hasCategory = StringUtils.hasText(categoryId);
+        if (hasCategory) {
+            spec = spec.and(ProductSpecifications.inHierarchy(categoryId));
+        }
+        if ((filter != null && !CollectionUtils.isEmpty(filter.getChildren())) || hasCategory) {
+            var prodIds = productRepo.findAll(spec)
+                    .stream()
+                    .map(Product::getId)
+                    .toList();
+            menuPage = productRepo.findProductWithIds(prodIds, pageable);
+        } else {
+            menuPage = productRepo.findProductWithPageable(pageable);
+        }
 
-    ProductResponse getDetail(String id);
+        var content = menuPage.getContent();
+        if (!content.isEmpty()) {
+            var currentUser = SecurityUtils.getCurrentUser();
+            if (currentUser != null) {
+                try {
+                    var productIds = content.stream()
+                            .map(ProductResponse::getId)
+                            .collect(Collectors.toSet());
+                    List<String> likedIds = likeRepository.findLikedTargetIds(currentUser.getId(),
+                            TargetType.PRODUCT, productIds);
+                    content.forEach(product -> product.setIsLiked(likedIds.contains(product.getId())));
+                } catch (Exception e) {
+                    log.warn("Failed to retrieve liked status for user {}: {}", currentUser.getId(), e.getMessage());
+                    content.forEach(product -> product.setIsLiked(false));
+                }
+            } else {
+                content.forEach(product -> product.setIsLiked(false));
+            }
+        }
 
-    Product findById(String id);
+        return PaginationMapper.toPagination(menuPage);
+    }
 
-    void delete(String id);
+    /**
+     * Get product ids
+     *
+     * @param offset Page number
+     * @param limit  Limit
+     * @return List of product ids
+     */
+    public List<String> getProductIds(int offset, int limit) {
+        Pageable pageable = PageRequest.of(offset, limit);
+        return productRepo.getProductIds(pageable);
+    }
 
-    List<String> getProductIds(int offset, int limit);
+    /**
+     * Retrieves a list of products that are marked as limited.
+     *
+     * @return A list of {@link ProductResponse} containing limited products.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public List<ProductResponse> getLimitedProducts() {
+        Map<String, Setting> settingsMap = settingUtil.getSettingsMap();
+        if (settingsMap.isEmpty()) {
+            return Collections.emptyList();
+        }
+        var direction = settingsMap.getOrDefault(
+                "homepage.product.direction",
+                new Setting("homepage.product.direction", "desc")).getValue();
+        var orderBy = settingsMap.getOrDefault(
+                "homepage.product.orderBy",
+                new Setting("homepage.product.orderBy", "createdDate")).getValue();
+        var limit = settingsMap.getOrDefault(
+                "homepage.product.limit",
+                new Setting("homepage.product.limit", "12")).getValue();
+        Sort sort = Sort.by(Sort.Direction.fromString(direction), orderBy);
+        Pageable pageable = PageRequest.of(0, Integer.parseInt(limit), sort);
+        List<ProductResponse> products = productRepo.findLimitedNumProduct(pageable);
 
-    void deleteMultiple(List<String> ids);
+        if (!products.isEmpty()) {
+            var currentUser = SecurityUtils.getCurrentUser();
+            if (currentUser != null) {
+                try {
+                    var productIds = products.stream()
+                            .map(ProductResponse::getId)
+                            .collect(Collectors.toSet());
+                    List<String> likedIds = likeRepository.findLikedTargetIds(currentUser.getId(),
+                            TargetType.PRODUCT, productIds);
+                    products.forEach(product -> product.setIsLiked(likedIds.contains(product.getId())));
+                } catch (Exception e) {
+                    products.forEach(product -> product.setIsLiked(false));
+                }
+            } else {
+                products.forEach(product -> product.setIsLiked(false));
+            }
+        }
+
+        return products;
+    }
+
+    /**
+     * Retrieves detailed information for a specific product identified by the given
+     * ID.
+     *
+     * @param id The unique identifier of the product.
+     * @return A {@link ProductResponse} containing detailed information about the
+     *         product.
+     */
+    @Transactional(readOnly = true)
+    public ProductResponse getDetail(String id) {
+        var product = findById(id);
+        ProductResponse response = ProductMapper.INSTANCE.toResponse(product);
+
+        // Thêm số lượng comments
+        long commentCount = commentRepository.countByProductId(id);
+        response.setCommentCount(commentCount);
+
+        response.setViewCount(product.getViewCount() != null ? product.getViewCount() : 0L);
+        response.setLikeCount(product.getLikeCount() != null ? product.getLikeCount() : 0L);
+
+        var isLiked = false;
+        var currentUser = SecurityUtils.getCurrentUser();
+        if (currentUser != null) {
+            isLiked = likeRepository.existsByUserIdAndTargetIdAndTargetType(currentUser.getId(), id,
+                    TargetType.PRODUCT);
+        }
+        response.setIsLiked(isLiked);
+
+        return response;
+    }
+
+    public Product findById(String id) {
+        return productRepo.findProductById(id).orElseThrow(
+                () -> new ResourceNotFoundException(
+                        ResultCode.MSG_PRODUCT_NOT_FOUND.message(),
+                        ResultCode.MSG_PRODUCT_NOT_FOUND.code()));
+    }
+
+    /**
+     * Deletes the product with the specified ID.
+     *
+     * @param id The unique identifier of the product to delete.
+     */
+    @Transactional
+    public void delete(String id) {
+        productRepo.deleteById(id);
+    }
+
+    /**
+     * Deletes multiple products with the specified IDs.
+     *
+     * @param ids The list of unique identifiers of the products to delete.
+     */
+    @Transactional
+    public void deleteMultiple(List<String> ids) {
+        productRepo.deleteMultiple(ids);
+    }
 }

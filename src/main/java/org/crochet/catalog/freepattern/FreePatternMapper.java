@@ -1,7 +1,7 @@
 package org.crochet.catalog.freepattern;
 
 import org.crochet.common.util.ImageUtils;
-import org.crochet.common.util.ObjectUtils;
+import org.springframework.util.CollectionUtils;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -43,7 +43,7 @@ public interface FreePatternMapper {
     @AfterMapping
     default void afterUpdate(FreePatternRequest req, @MappingTarget FreePattern pattern) {
         if (req.getImages() != null) {
-            if (ObjectUtils.isEmpty(req.getImages())) {
+            if (CollectionUtils.isEmpty(req.getImages())) {
                 pattern.setImages(null);
             } else {
                 var sortedImages = ImageUtils.sortFiles(req.getImages());
@@ -51,7 +51,7 @@ public interface FreePatternMapper {
             }
         }
         if (req.getFiles() != null) {
-            if (ObjectUtils.isEmpty(req.getFiles())) {
+            if (CollectionUtils.isEmpty(req.getFiles())) {
                 pattern.setFiles(null);
             } else {
                 var sortedFiles = ImageUtils.sortFiles(req.getFiles());

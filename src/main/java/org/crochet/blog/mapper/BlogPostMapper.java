@@ -4,7 +4,7 @@ import org.crochet.blog.entity.BlogPost;
 import org.crochet.blog.dto.BlogPostRequest;
 import org.crochet.blog.dto.BlogPostResponse;
 import org.crochet.common.util.ImageUtils;
-import org.crochet.common.util.ObjectUtils;
+import org.springframework.util.CollectionUtils;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -52,7 +52,7 @@ public interface BlogPostMapper extends PartialUpdate<BlogPost, BlogPostRequest>
     @AfterMapping
     default void afterPartialUpdate(BlogPostRequest request, @MappingTarget BlogPost post) {
         if (request.getFiles() != null) {
-            if (ObjectUtils.isEmpty(request.getFiles())) {
+            if (CollectionUtils.isEmpty(request.getFiles())) {
                 post.setFiles(null);
             } else {
                 var sortedFiles = ImageUtils.sortFiles(request.getFiles());

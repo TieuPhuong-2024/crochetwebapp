@@ -1,22 +1,170 @@
 package org.crochet.catalog.pattern;
 
+import com.turkraft.springfilter.converter.FilterSpecification;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.crochet.catalog.category.CategoryService;
 import org.crochet.common.dto.PaginationResponse;
+import org.crochet.common.enums.ResultCode;
+import org.crochet.common.exception.ResourceNotFoundException;
+import org.crochet.common.mapper.PaginationMapper;
+import org.crochet.content.setting.Setting;
+import org.crochet.content.setting.SettingUtil;
+import org.crochet.media.service.UploadLifecycleService;
+import org.crochet.security.PermissionService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
-public interface PatternService {
-    void createOrUpdate(PatternRequest request);
+/**
+ * PatternService class
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class PatternService {
+    private final PatternRepository patternRepo;
+    private final SettingUtil settingUtil;
+    private final PermissionService permissionService;
+    private final CategoryService categoryService;
+    private final UploadLifecycleService uploads;
 
-    PaginationResponse<PatternResponse> getPatterns(int offset, int limit, String sortBy, String sortDir, String categoryId, Specification<Pattern> spec);
+    /**
+     * Create or update pattern
+     *
+     * @param request PatternRequest
+     */
+    @Transactional
+    public void createOrUpdate(PatternRequest request) {
+        Pattern pattern;
+        if (!StringUtils.hasText(request.getId())) {
+            var category = categoryService.findById(request.getCategoryId());
+            pattern = PatternMapper.INSTANCE.toEntity(request);
+            pattern.setCategory(category);
+        } else {
+            pattern = findById(request.getId());
+            permissionService.checkUserPermission(pattern);
+            PatternMapper.INSTANCE.partialUpdate(request, pattern);
+        }
 
-    List<PatternResponse> getLimitedPatterns();
+        uploads.attach(new UploadLifecycleService.References()
+                .files(pattern.getImages())
+                .files(pattern.getFiles())
+                .content(pattern.getContent(), pattern.getDescription()));
+        patternRepo.save(pattern);
+    }
 
-    List<String> getPatternIds(int offset, int limit);
+    /**
+     * Get patterns
+     *
+     * @param offset     Page number
+     * @param limit      The size of page
+     * @param sortBy     Sort by
+     * @param sortDir    Sort directory
+     * @param categoryId The list of filters
+     * @param spec       Specification<Pattern>
+     * @return Pattern is paginated
+     */
+    @SuppressWarnings("ConstantValue")
+    public PaginationResponse<PatternResponse> getPatterns(int offset, int limit, String sortBy, String sortDir,
+            String categoryId, Specification<Pattern> spec) {
+        Sort sort = Sort.by(Sort.Direction.fromString(sortDir), sortBy);
+        Pageable pageable = PageRequest.of(offset, limit, sort);
+        Page<PatternResponse> page;
+        var filter = ((FilterSpecification<Pattern>) spec).getFilter();
+        var hasCategory = StringUtils.hasText(categoryId);
+        if (hasCategory) {
+            spec = spec.and(PatternSpecifications.inHierarchy(categoryId));
+        }
+        if ((filter != null && !CollectionUtils.isEmpty(filter.getChildren())) || hasCategory) {
+            var patternIds = patternRepo.findAll(spec)
+                    .stream()
+                    .map(Pattern::getId)
+                    .toList();
+            page = patternRepo.findPatternWithIds(patternIds, pageable);
+        } else {
+            page = patternRepo.findPatternWithPageable(pageable);
+        }
+        return PaginationMapper.toPagination(page);
+    }
 
-    PatternResponse getDetail(String id);
+    /**
+     * Get limited patterns
+     *
+     * @return List of PatternResponse
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public List<PatternResponse> getLimitedPatterns() {
+        Map<String, Setting> settingsMap = settingUtil.getSettingsMap();
+        if (settingsMap.isEmpty()) {
+            return Collections.emptyList();
+        }
+        var direction = settingsMap.getOrDefault(
+                "homepage.pattern.direction",
+                new Setting("homepage.pattern.direction", "desc")).getValue();
+        var orderBy = settingsMap.getOrDefault(
+                "homepage.pattern.orderBy",
+                new Setting("homepage.pattern.orderBy", "createdDate")).getValue();
+        var limit = settingsMap.getOrDefault(
+                "homepage.pattern.limit",
+                new Setting("homepage.pattern.limit", "12")).getValue();
+        Sort sort = Sort.by(Sort.Direction.fromString(direction), orderBy);
+        Pageable pageable = PageRequest.of(0, Integer.parseInt(limit), sort);
+        return patternRepo.findLimitedNumPattern(pageable);
+    }
 
-    Pattern findById(String id);
+    /**
+     * Get pattern ids
+     *
+     * @param offset Page number
+     * @param limit  Limit
+     * @return List of pattern ids
+     */
+    public List<String> getPatternIds(int offset, int limit) {
+        Pageable pageable = PageRequest.of(offset, limit);
+        return patternRepo.getPatternIds(pageable);
+    }
 
-    void deletePattern(String id);
+    /**
+     * Get pattern detail
+     *
+     * @param id Pattern id
+     * @return PatternResponse
+     */
+    @Transactional(readOnly = true)
+    public PatternResponse getDetail(String id) {
+        var pattern = patternRepo.findPatternById(id).orElseThrow(
+                () -> new ResourceNotFoundException(
+                        ResultCode.MSG_PATTERN_NOT_FOUND.message(),
+                        ResultCode.MSG_PATTERN_NOT_FOUND.code()));
+        return PatternMapper.INSTANCE.toResponse(pattern);
+    }
+
+    public Pattern findById(String id) {
+        return patternRepo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ResultCode.MSG_PATTERN_NOT_FOUND.message(),
+                        ResultCode.MSG_PATTERN_NOT_FOUND.code()));
+    }
+
+    /**
+     * Delete pattern
+     *
+     * @param id Pattern id
+     */
+    @Transactional
+    public void deletePattern(String id) {
+        patternRepo.deleteById(id);
+    }
 }

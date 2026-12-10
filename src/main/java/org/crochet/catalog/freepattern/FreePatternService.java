@@ -1,59 +1,78 @@
 package org.crochet.catalog.freepattern;
 
-import org.crochet.user.entity.User;
+import lombok.RequiredArgsConstructor;
 import org.crochet.common.dto.PaginationResponse;
+import org.crochet.user.entity.User;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-public interface FreePatternService {
-    void createOrUpdate(FreePatternRequest request);
+/**
+ * Thin facade delegating {@link FreePattern} operations to
+ * {@link FreePatternCommandService} and {@link FreePatternQueryService}.
+ */
+@Service
+@RequiredArgsConstructor
+public class FreePatternService {
+    private final FreePatternCommandService commandService;
+    private final FreePatternQueryService queryService;
 
-    PaginationResponse<FreePatternResponse>
-    getAllFreePatterns(int offset,
-                       int limit,
-                       String sortBy,
-                       String sortDir,
-                       String categoryId,
-                       Specification<FreePattern> spec);
+    public void createOrUpdate(FreePatternRequest request) {
+        commandService.createOrUpdate(request);
+    }
 
-    PaginationResponse<FreePatternResponse>
-    getAllByUser(int offset,
-                 int limit,
-                 String sortBy,
-                 String sortDir,
-                 String userId,
-                 Specification<FreePattern> spec);
+    public PaginationResponse<FreePatternResponse> getAllFreePatterns(
+            int offset, int limit, String sortBy, String sortDir,
+            String categoryId, Specification<FreePattern> spec) {
+        return queryService.getAllFreePatterns(offset, limit, sortBy, sortDir, categoryId, spec);
+    }
 
-    List<FreePatternResponse> getLimitedFreePatterns();
+    public PaginationResponse<FreePatternResponse> getAllByUser(
+            int offset, int limit, String sortBy, String sortDir,
+            String userId, Specification<FreePattern> spec) {
+        return queryService.getAllByUser(offset, limit, sortBy, sortDir, userId, spec);
+    }
 
-    FreePatternResponse getDetail(String id);
+    public List<FreePatternResponse> getLimitedFreePatterns() {
+        return queryService.getLimitedFreePatterns();
+    }
 
-    void delete(String id);
+    public FreePatternResponse getDetail(String id) {
+        return queryService.getDetail(id);
+    }
 
-    List<String> getFreePatternIds(int offset, int limit);
+    public void delete(String id) {
+        commandService.delete(id);
+    }
 
-    void deleteAllById(List<String> ids);
+    public List<String> getFreePatternIds(int offset, int limit) {
+        return queryService.getFreePatternIds(offset, limit);
+    }
 
-    PaginationResponse<FreePatternResponse>
-    getFreePatternsByCollectionId(
-            String userId,
-            String collectionId,
-            int offset,
-            int limit,
-            String sortBy,
-            String sortDir);
+    public void deleteAllById(List<String> ids) {
+        commandService.deleteAllById(ids);
+    }
 
-    FreePattern findById(String id);
+    public PaginationResponse<FreePatternResponse> getFreePatternsByCollectionId(
+            String userId, String collectionId, int offset, int limit, String sortBy, String sortDir) {
+        return queryService.getFreePatternsByCollectionId(userId, collectionId, offset, limit, sortBy, sortDir);
+    }
 
-    boolean existByFreePatternAndUser(String freePatternId, User user);
+    public FreePattern findById(String id) {
+        return queryService.findById(id);
+    }
 
-    boolean existLikeByFreePatternAndUser(String freePatternId, User user);
+    public boolean existByFreePatternAndUser(String freePatternId, User user) {
+        return queryService.existByFreePatternAndUser(freePatternId, user);
+    }
 
-    PaginationResponse<FreePatternResponse>
-    getLikedFreePatterns(String userId,
-                         int offset,
-                         int limit,
-                         String sortBy,
-                         String sortDir);
+    public boolean existLikeByFreePatternAndUser(String freePatternId, User user) {
+        return queryService.existLikeByFreePatternAndUser(freePatternId, user);
+    }
+
+    public PaginationResponse<FreePatternResponse> getLikedFreePatterns(
+            String userId, int offset, int limit, String sortBy, String sortDir) {
+        return queryService.getLikedFreePatterns(userId, offset, limit, sortBy, sortDir);
+    }
 }

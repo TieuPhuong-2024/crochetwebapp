@@ -1,17 +1,12 @@
 package org.crochet.catalog.freepattern;
 
-import org.crochet.common.exception.BadRequestException;
 import org.crochet.catalog.category.Category;
-import org.crochet.common.entity.File;
-import org.crochet.common.dto.FileResponse;
-import org.crochet.catalog.collection.CollectionFreePatternRepository;
-import org.crochet.engagement.comment.CommentRepository;
-import org.crochet.engagement.interaction.LikeRepository;
 import org.crochet.catalog.category.CategoryService;
-import org.crochet.security.PermissionService;
+import org.crochet.common.dto.FileResponse;
+import org.crochet.common.entity.File;
+import org.crochet.common.exception.BadRequestException;
 import org.crochet.media.service.UploadLifecycleService;
-import org.crochet.user.service.UserService;
-import org.crochet.content.setting.SettingUtil;
+import org.crochet.security.PermissionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -35,16 +30,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FreePatternUploadIntegrationTest {
     @Mock private FreePatternRepository repository;
-    @Mock private SettingUtil settingUtil;
-    @Mock private FreePatternRepositoryCustom customRepository;
     @Mock private PermissionService permissionService;
     @Mock private CategoryService categoryService;
-    @Mock private UserService userService;
-    @Mock private CommentRepository comments;
-    @Mock private CollectionFreePatternRepository collections;
-    @Mock private LikeRepository likes;
     @Mock private UploadLifecycleService uploads;
-    @InjectMocks private FreePatternServiceImpl service;
+    @InjectMocks private FreePatternCommandService service;
 
     @Test
     void attachesImagesDocumentsAndRichTextBeforeSaving() {

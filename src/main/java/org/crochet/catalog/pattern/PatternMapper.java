@@ -1,7 +1,7 @@
 package org.crochet.catalog.pattern;
 
 import org.crochet.common.util.ImageUtils;
-import org.crochet.common.util.ObjectUtils;
+import org.springframework.util.CollectionUtils;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -44,7 +44,7 @@ public interface PatternMapper extends PartialUpdate<Pattern, PatternRequest> {
     @AfterMapping
     default void afterPartialUpdate(PatternRequest req, @MappingTarget Pattern pattern) {
         if (req.getImages() != null) {
-            if (ObjectUtils.isEmpty(req.getImages())) {
+            if (CollectionUtils.isEmpty(req.getImages())) {
                 pattern.setImages(null);
             } else {
                 var sortedImages = ImageUtils.sortFiles(req.getImages());
@@ -53,7 +53,7 @@ public interface PatternMapper extends PartialUpdate<Pattern, PatternRequest> {
         }
 
         if (req.getFiles() != null) {
-            if (ObjectUtils.isEmpty(req.getFiles())) {
+            if (CollectionUtils.isEmpty(req.getFiles())) {
                 pattern.setFiles(null);
             } else {
                 var sortedFiles = ImageUtils.sortFiles(req.getFiles());

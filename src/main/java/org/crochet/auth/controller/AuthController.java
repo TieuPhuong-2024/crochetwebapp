@@ -15,6 +15,8 @@ import org.crochet.auth.dto.AuthResponse;
 import org.crochet.common.dto.ResponseData;
 import org.crochet.auth.dto.TokenResponse;
 import org.crochet.auth.service.AuthService;
+import org.crochet.auth.service.EmailVerificationService;
+import org.crochet.auth.service.PasswordResetService;
 import org.crochet.common.util.ResponseUtil;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,9 +32,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthService authService;
+    private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService,
+                          EmailVerificationService emailVerificationService,
+                          PasswordResetService passwordResetService) {
         this.authService = authService;
+        this.emailVerificationService = emailVerificationService;
+        this.passwordResetService = passwordResetService;
     }
 
     @Operation(summary = "Authenticate user")
@@ -65,7 +73,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.OK)
     @GetMapping(path = "/confirm")
     public ResponseData<String> confirm(@RequestParam("token") String token) {
-        authService.confirmToken(token);
+        emailVerificationService.confirmToken(token);
         return ResponseUtil.success(ResultCode.MSG_SUCCESSFUL_CONFIRMATION.message());
     }
 
@@ -75,7 +83,7 @@ public class AuthController {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = String.class)))
     @GetMapping("/resend-verification-email")
     public ResponseData<String> resendVerificationEmail(@RequestParam("email") String email) {
-        authService.resendVerificationEmail(email);
+        emailVerificationService.resendVerificationEmail(email);
         return ResponseUtil.success(ResultCode.MSG_RESEND_SUCCESS.message());
     }
 
@@ -86,7 +94,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.OK)
     @GetMapping("/password-reset-request")
     public ResponseData<String> resetPasswordRequest(@RequestParam("email") String email) {
-        authService.resetPasswordLink(email);
+        passwordResetService.resetPasswordLink(email);
         return ResponseUtil.success(ResultCode.MSG_RESET_PASSWORD_SUCCESS.message());
     }
 
@@ -98,7 +106,7 @@ public class AuthController {
     @PostMapping("/reset-password")
     public ResponseData<String> resetPassword(@RequestParam("passwordResetToken") String passwordResetToken,
                                               @Valid @RequestBody PasswordResetRequest passwordResetRequest) {
-        authService.resetPassword(passwordResetToken, passwordResetRequest);
+        passwordResetService.resetPassword(passwordResetToken, passwordResetRequest);
         return ResponseUtil.success(ResultCode.MSG_RESET_PASSWORD_SUCCESS.message());
     }
 

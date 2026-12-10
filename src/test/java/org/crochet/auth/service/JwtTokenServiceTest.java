@@ -1,10 +1,9 @@
-package org.crochet.auth.service.impl;
+package org.crochet.auth.service;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.crochet.config.properties.AppProperties;
-import org.crochet.auth.service.TokenBlacklistService;
 import org.junit.jupiter.api.Test;
 
 import java.util.Date;
@@ -12,16 +11,16 @@ import java.util.Date;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-class JwtTokenServiceImplTest {
+class JwtTokenServiceTest {
 
     private static final String SECRET = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
     private static final String OTHER_SECRET = "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=";
 
-    private JwtTokenServiceImpl createService() {
+    private JwtTokenService createService() {
         var appProperties = new AppProperties();
         appProperties.getAuth().setTokenSecret(SECRET);
         appProperties.getAuth().setTokenExpirationMs(900_000L);
-        return new JwtTokenServiceImpl(appProperties, mock(TokenBlacklistService.class));
+        return new JwtTokenService(appProperties, mock(TokenBlacklistService.class));
     }
 
     @Test
@@ -29,7 +28,7 @@ class JwtTokenServiceImplTest {
         var appProperties = new AppProperties();
         appProperties.getAuth().setTokenSecret(SECRET);
         appProperties.getAuth().setTokenExpirationMs(900_000L);
-        var jwtTokenService = new JwtTokenServiceImpl(appProperties, mock(TokenBlacklistService.class));
+        var jwtTokenService = new JwtTokenService(appProperties, mock(TokenBlacklistService.class));
 
         var token = jwtTokenService.generateToken("user-1");
 

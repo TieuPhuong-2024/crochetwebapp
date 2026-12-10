@@ -5,12 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.crochet.common.enums.ResultCode;
 import org.crochet.common.exception.ResourceNotFoundException;
 import org.crochet.engagement.comment.Comment;
+import org.crochet.engagement.comment.CommentUtils;
 import org.crochet.engagement.notification.Notification.NotificationType;
 import org.crochet.user.repository.UserRepository;
-import org.crochet.engagement.comment.CommentUtils;
-import org.crochet.common.util.ObjectUtils;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+
+import java.util.Objects;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -31,7 +33,7 @@ public class NotificationEventListener {
                             ResultCode.MSG_USER_NOT_FOUND.code()));
 
             // Không gửi thông báo cho người tạo nếu tự họ comment
-            if (ObjectUtils.notEqual(comment.getUser().getId(), contentCreator.getId())) {
+            if (!Objects.equals(comment.getUser().getId(), contentCreator.getId())) {
 
                 NotificationRequest notification = NotificationRequest.builder()
                         .title("Bình luận mới")
@@ -47,14 +49,14 @@ public class NotificationEventListener {
         }
 
         // Thêm mới: Xử lý thông báo cho người được mention
-        if (ObjectUtils.hasText(comment.getMentionedUserId())) {
+        if (StringUtils.hasText(comment.getMentionedUserId())) {
             var mentionedUser = userRepository.findById(comment.getMentionedUserId())
                     .orElseThrow(() -> new ResourceNotFoundException(
                             ResultCode.MSG_USER_NOT_FOUND.message(),
                             ResultCode.MSG_USER_NOT_FOUND.code()));
 
             // Không gửi thông báo nếu người được mention chính là người comment
-            if (!ObjectUtils.equals(comment.getUser().getId(), mentionedUser.getId())) {
+            if (!Objects.equals(comment.getUser().getId(), mentionedUser.getId())) {
 
                 NotificationRequest notification = NotificationRequest.builder()
                         .title("Bạn được nhắc đến trong bình luận")

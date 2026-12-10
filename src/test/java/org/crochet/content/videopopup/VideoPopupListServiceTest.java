@@ -1,8 +1,8 @@
 package org.crochet.content.videopopup;
 
+import org.crochet.common.entity.File;
 import org.crochet.common.exception.BadRequestException;
 import org.crochet.common.exception.ResourceNotFoundException;
-import org.crochet.common.entity.File;
 import org.crochet.media.service.UploadLifecycleService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,7 +24,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class VideoPopupListServiceImplTest {
+class VideoPopupListServiceTest {
 
     @Mock
     private VideoPopupListRepository videoPopupListRepository;
@@ -33,7 +33,7 @@ class VideoPopupListServiceImplTest {
     private UploadLifecycleService uploads;
 
     @InjectMocks
-    private VideoPopupListServiceImpl service;
+    private VideoPopupListService service;
 
     @Test
     void create_persistsTrimmedTitleAndOrderedClipsAndAttachesUploads() {

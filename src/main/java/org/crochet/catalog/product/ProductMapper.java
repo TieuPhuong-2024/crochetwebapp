@@ -1,7 +1,7 @@
 package org.crochet.catalog.product;
 
 import org.crochet.common.util.ImageUtils;
-import org.crochet.common.util.ObjectUtils;
+import org.springframework.util.CollectionUtils;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -42,7 +42,7 @@ public interface ProductMapper {
     @AfterMapping
     default void afterUpdate(ProductRequest request, @MappingTarget Product product) {
         if (request.getImages() != null) {
-            if (ObjectUtils.isEmpty(request.getImages())) {
+            if (CollectionUtils.isEmpty(request.getImages())) {
                 product.setImages(null);
             } else {
                 var sortedImages = ImageUtils.sortFiles(request.getImages());

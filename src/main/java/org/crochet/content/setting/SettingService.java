@@ -1,16 +1,90 @@
 package org.crochet.content.setting;
 
+import lombok.RequiredArgsConstructor;
+import org.crochet.common.enums.ResultCode;
+import org.crochet.common.exception.ResourceNotFoundException;
+import org.crochet.media.service.UploadLifecycleService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-public interface SettingService {
-    void create(SettingRequest request);
+@RequiredArgsConstructor
+@Service
+public class SettingService {
+    private final SettingRepository settingRepository;
+    private final SettingUtil settingUtil;
+    private final UploadLifecycleService uploads;
 
-    void update(SettingRequest request);
+    /**
+     * Create a new setting
+     *
+     * @param request SettingRequest
+     */
+    @Transactional
+    public void create(SettingRequest request) {
+        Setting setting = Setting.builder()
+                .key(request.getKey())
+                .value(request.getValue())
+                .build();
+        uploads.attach(new UploadLifecycleService.References().content(setting.getValue()));
+        settingRepository.save(setting);
+        settingUtil.clearCache();
+    }
 
-    void delete(String key);
+    /**
+     * Update an existing setting
+     *
+     * @param request SettingRequest
+     */
+    @Transactional
+    public void update(SettingRequest request) {
+        Setting setting = settingRepository.findById(request.getKey())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                ResultCode.MSG_SETTINGS_NOT_FOUND.message(),
+                                ResultCode.MSG_SETTINGS_NOT_FOUND.code()
+                        ));
+        setting.setValue(request.getValue());
+        uploads.attach(new UploadLifecycleService.References().content(setting.getValue()));
+        settingRepository.save(setting);
+        settingUtil.clearCache();
+    }
 
-    List<SettingResponse> getAll();
+    /**
+     * Delete a setting
+     *
+     * @param key String
+     */
+    @Transactional
+    public void delete(String key) {
+        settingRepository.deleteById(key);
+        settingUtil.clearCache();
+    }
 
-    SettingResponse getById(String key);
+    /**
+     * Get all settings
+     *
+     * @return List<SettingResponse>
+     */
+    public List<SettingResponse> getAll() {
+        var settings = settingRepository.findSettings();
+        return SettingMapper.INSTANCE.toResponses(settings);
+    }
+
+    /**
+     * Get a setting by key
+     *
+     * @param key String
+     * @return SettingResponse
+     */
+    public SettingResponse getById(String key) {
+        var setting = settingRepository.findById(key)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                ResultCode.MSG_SETTINGS_NOT_FOUND.message(),
+                                ResultCode.MSG_SETTINGS_NOT_FOUND.code()
+                        ));
+        return SettingMapper.INSTANCE.toResponse(setting);
+    }
 }
