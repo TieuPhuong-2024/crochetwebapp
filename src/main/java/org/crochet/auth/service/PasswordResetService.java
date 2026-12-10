@@ -74,7 +74,7 @@ public class PasswordResetService {
         }
 
         String email = passwordResetTokenService.getEmailByToken(token);
-        userService.updatePassword(passwordResetRequest.getNewPassword(), email);
+        userService.updatePassword(passwordResetRequest.newPassword(), email);
         passwordResetTokenService.deletePasswordToken(passwordResetToken);
     }
 

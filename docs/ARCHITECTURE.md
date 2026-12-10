@@ -15,7 +15,7 @@ Codebase được tổ chức theo mô hình **package-by-feature / Modular Mono
 | 3 | `security` | root, `oauth2` | Xác thực JWT, filter chain components, phân quyền sở hữu & Google OAuth2 (`TokenAuthenticationFilter`, `CustomUserDetailsService`, `CurrentUser`, `SecurityUtils`, `TokenUtils`, `PermissionService`, `RestAuthenticationEntryPoint`, `RestAccessDeniedHandler`, `CustomOAuth2UserService`, OAuth2 handlers & cookie repo) |
 | 4 | `infrastructure` | `email` | Adapter tích hợp hệ thống ngoài cho email (`EmailSender`, `BrevoEmailService`, `EmailService`) |
 | 5 | `media` | `controller`, `service`, `repository`, `entity`, `dto`, `util` | Upload file qua Cloudflare R2 (presigned URL), vòng đời `UploadAsset`, đối chiếu & dọn dẹp file mồ côi (`UploadController`, `R2Storage`, `R2StorageClient`, `UploadLifecycleService`, `UploadReservationService`, `UploadCleanupService`, `UploadReferenceParser`) |
-| 6 | `payment` | `controller`, `service`, `repository`, `entity`, `enums`, `schedule` | Thanh toán PayPal, quản lý gói đăng ký (`Subscription`), lịch sử giao dịch (`PaymentTransaction`) và lịch gia hạn/hết hạn (`SubscriptionSchedule`) |
+| 6 | `payment` | `controller`, `service`, `repository`, `entity`, `dto`, `enums`, `schedule` | Thanh toán PayPal, quản lý gói đăng ký (`Subscription`), lịch sử giao dịch (`PaymentTransaction`) và lịch gia hạn/hết hạn (`SubscriptionSchedule`) |
 | 7 | `content` | `home`, `banner`, `videopopup`, `setting` | Nội dung trang chủ & cấu hình hiển thị: tổng hợp Home (`HomeController`, `RootController`), `Banner` / `BannerType`, `VideoPopupList` / `VideoPopupClip`, và `Setting` |
 | 8 | `blog` | `controller`, `service`, `repository`, `entity`, `mapper`, `dto` | Danh mục bài viết (`BlogCategory`) và bài viết blog (`BlogPost`, `BlogPostSpecifications`) |
 | 9 | `engagement` | `comment`, `interaction`, `notification` | Tương tác cộng đồng: bình luận (`Comment`), lượt thích (`Like`, `InteractionController`), thông báo & sự kiện (`Notification`, `CommentCreatedEvent`, `NotificationEventListener`) |
@@ -98,5 +98,20 @@ HTTP Request
 | **Phase 1** | Dead Code, Validation & Naming | Xóa code chết (`CategoryRequest`, `getUserIdFromToken`), gộp `UploadStatusExceptionHandler` vào `ApiExceptionHandler`, bổ sung `@Valid` & Bean Validation, chuẩn hóa toàn bộ `*Repo` → `*Repository`, `ColFrep` → `CollectionFreePattern`, `Settings` → `Setting` | Hoàn thành |
 | **Phase 2** | Package-by-Feature 12-Module Modular Monolith | Di chuyển toàn bộ mã nguồn main & test sang 12 root module dưới `org.crochet` (`common`, `config`, `security`, `infrastructure`, `media`, `payment`, `content`, `blog`, `engagement`, `auth`, `user`, `catalog`), tách public `PartialUpdate`, cập nhật JPQL DTO FQNs, xóa toàn bộ thư mục layer-first cũ | Hoàn thành |
 | **Phase 3** | Cắt God Classes, bỏ Interface/Impl 1-1 & xóa `ObjectUtils` | Gộp 24 cặp Service Interface/Impl 1-1 thành concrete `@Service` (chỉ giữ 3 port đa triển khai `EmailSender`, `PaymentProvider`, `R2Storage`); tách 3 God classes (`FreePatternService` → Command/Query + facade, `CommentService` loại bỏ trùng lặp 3x, `AuthService` → `AuthService` + `EmailVerificationService` + `PasswordResetService` + `AuthEmailTemplateBuilder`); thay thế và xóa bỏ `ObjectUtils` | Hoàn thành |
-| **Phase 4** | Java Record DTO & Security Hygiene | Chuyển đổi DTO phù hợp sang Java `record`, siết chặt rule phân quyền trong `SecurityConfig`, rà soát rate-limiting, audit logging và `@Validated` trên `@ConfigurationProperties` | Kế hoạch |
-| **Phase 5** | ArchUnit & Test Coverage | Bổ sung ArchUnit rules khóa chặt ranh giới 12 module (chống cyclic dependency & cross-module repository access), nâng độ phủ integration test (H2 / Testcontainers) cho các luồng cốt lõi | Kế hoạch |
+| **Phase 4** | Java Record DTO & Security Hygiene | Chuyển đổi DTO phù hợp (`auth/dto`, `content/home/HomeResponse`) sang Java `record`, tách `CreatePaymentRequest`/`CapturePaymentRequest` khỏi `PaymentController` sang `payment/dto`, siết chặt `SecurityConfig` theo hướng deny-by-default (allowlist tường minh + `.anyRequest().authenticated()`), bổ sung `@Validated` trên `@ConfigurationProperties` và test tích hợp `SecurityConfigTest` | Hoàn thành |
+| **Phase 5** | ArchUnit & Test Coverage | Bổ sung `ArchitectureTest` (ArchUnit) khóa chặt ranh giới 12 module và quy ước kiến trúc trong CI, bổ sung unit tests cốt lõi (`PaymentServiceTest`, `ProductServiceTest`, `InteractionServiceTest`), đồng bộ tài liệu `docs/ARCHITECTURE.md` | Hoàn thành |
+
+---
+
+## 5. Rào chắn Kiến trúc tự động (ArchUnit Guardrails)
+
+Mọi lần chạy `./gradlew test` đều thực thi `org.crochet.ArchitectureTest` (sử dụng `com.tngtech.archunit:archunit`) trên toàn bộ production classes trong `org.crochet..` (loại trừ test classes) để đảm bảo các quy tắc kiến trúc không bị thoái lui:
+
+1. **Controller không gọi trực tiếp Repository**: Các class gắn `@RestController` không được phụ thuộc vào bất kỳ class/interface `*Repository` nào — mọi truy cập dữ liệu phải đi qua tầng Service.
+2. **Module `common` thuần túy**: Các class trong `org.crochet.common..` không được phụ thuộc vào 11 module còn lại (`auth`, `user`, `catalog`, `blog`, `engagement`, `payment`, `media`, `content`, `security`, `config`, `infrastructure`).
+3. **Quy ước đặt tên (Naming Conventions)**:
+   - Mọi class gắn `@RestController` phải có hậu tố `Controller`.
+   - Mọi interface kế thừa `org.springframework.data.repository.Repository` phải có hậu tố `Repository`.
+   - Cấm tồn tại bất kỳ class `*ServiceImpl` nào trong `org.crochet..` (chỉ dùng concrete `@Service` hoặc port đa triển khai đặt tên theo công nghệ).
+4. **Cấm `@Autowired` field injection**: Không field nào trong `org.crochet..` được gắn `@Autowired`; bắt buộc dùng constructor injection.
+5. **Kỷ luật 12 root module**: Mọi top-level class dưới `org.crochet..` (ngoại trừ `org.crochet.CrochetApplication`) bắt buộc nằm trong đúng 12 root package đã phê duyệt (`auth`, `blog`, `catalog`, `common`, `config`, `content`, `engagement`, `infrastructure`, `media`, `payment`, `security`, `user`).

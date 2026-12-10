@@ -71,8 +71,7 @@ class PasswordResetServiceTest {
                 .token("reset-tok")
                 .expiresAt(LocalDateTime.now().plusMinutes(10))
                 .build();
-        var request = new PasswordResetRequest();
-        request.setNewPassword("NewSecret123!");
+        var request = new PasswordResetRequest("NewSecret123!");
         when(passwordResetTokenService.getPasswordResetToken("reset-tok")).thenReturn(resetToken);
         when(passwordResetTokenService.getEmailByToken("reset-tok")).thenReturn("alice@example.com");
 
@@ -88,8 +87,7 @@ class PasswordResetServiceTest {
                 .token("reset-tok")
                 .expiresAt(LocalDateTime.now().minusMinutes(1))
                 .build();
-        var request = new PasswordResetRequest();
-        request.setNewPassword("NewSecret123!");
+        var request = new PasswordResetRequest("NewSecret123!");
         when(passwordResetTokenService.getPasswordResetToken("reset-tok")).thenReturn(resetToken);
 
         assertThatThrownBy(() -> passwordResetService.resetPassword("reset-tok", request))

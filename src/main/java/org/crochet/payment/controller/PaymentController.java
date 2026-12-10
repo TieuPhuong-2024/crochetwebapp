@@ -1,10 +1,9 @@
 package org.crochet.payment.controller;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
-import org.crochet.payment.enums.PlanType;
+import org.crochet.payment.dto.CapturePaymentRequest;
+import org.crochet.payment.dto.CreatePaymentRequest;
 import org.crochet.payment.service.PaymentProvider;
 import org.crochet.payment.service.PaymentService;
 import org.springframework.http.ResponseEntity;
@@ -52,16 +51,5 @@ public class PaymentController {
         } else {
             return ResponseEntity.badRequest().body(Map.of("status", "FAILED", "message", "Payment capture failed"));
         }
-    }
-
-    public record CreatePaymentRequest(
-            @NotBlank(message = "Payment method is required") String paymentMethod,
-            @NotNull(message = "Plan type is required") PlanType planType,
-            @NotBlank(message = "Return URL is required") String returnUrl,
-            @NotBlank(message = "Cancel URL is required") String cancelUrl) {
-    }
-
-    public record CapturePaymentRequest(
-            @NotBlank(message = "Order ID is required") String orderId) {
     }
 }

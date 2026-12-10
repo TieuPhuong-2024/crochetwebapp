@@ -58,10 +58,7 @@ class AuthServiceTest {
 
     @Test
     void authenticateUser_verifiedUser_returnsAuthResponseWithTokens() {
-        var loginRequest = new LoginRequest();
-        loginRequest.setEmail("alice@example.com");
-        loginRequest.setPassword("secret");
-        loginRequest.setRememberMe(true);
+        var loginRequest = new LoginRequest("alice@example.com", "secret", true);
 
         var user = User.builder()
                 .id("user-1")
@@ -76,17 +73,15 @@ class AuthServiceTest {
 
         var response = authService.authenticateUser(loginRequest);
 
-        assertThat(response.getUserId()).isEqualTo("user-1");
-        assertThat(response.getEmail()).isEqualTo("alice@example.com");
-        assertThat(response.getAccessToken()).isEqualTo("access-1");
-        assertThat(response.getRefreshToken()).isEqualTo("refresh-1");
+        assertThat(response.userId()).isEqualTo("user-1");
+        assertThat(response.email()).isEqualTo("alice@example.com");
+        assertThat(response.accessToken()).isEqualTo("access-1");
+        assertThat(response.refreshToken()).isEqualTo("refresh-1");
     }
 
     @Test
     void authenticateUser_unverifiedUser_throwsEmailVerificationException() {
-        var loginRequest = new LoginRequest();
-        loginRequest.setEmail("alice@example.com");
-        loginRequest.setPassword("secret");
+        var loginRequest = new LoginRequest("alice@example.com", "secret", false);
 
         var user = User.builder()
                 .id("user-1")
@@ -104,10 +99,7 @@ class AuthServiceTest {
 
     @Test
     void registerUser_createsUserAndDispatchesVerificationEmail() {
-        var signUpRequest = new SignUpRequest();
-        signUpRequest.setName("Alice");
-        signUpRequest.setEmail("alice@example.com");
-        signUpRequest.setPassword("secret");
+        var signUpRequest = new SignUpRequest("Alice", "alice@example.com", "secret");
         var user = User.builder().id("user-1").email("alice@example.com").build();
         when(userService.createUser(signUpRequest)).thenReturn(user);
 
@@ -126,8 +118,8 @@ class AuthServiceTest {
 
         var response = authService.refreshToken("old-refresh");
 
-        assertThat(response.getAccessToken()).isEqualTo("new-access");
-        assertThat(response.getRefreshToken()).isEqualTo("new-refresh");
+        assertThat(response.accessToken()).isEqualTo("new-access");
+        assertThat(response.refreshToken()).isEqualTo("new-refresh");
     }
 
     @Test

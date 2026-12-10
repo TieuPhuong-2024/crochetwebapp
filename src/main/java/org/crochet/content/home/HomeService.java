@@ -73,12 +73,11 @@ public class HomeService {
                 });
 
         return CompletableFuture.allOf(prodFuture, patternFuture, freePatternFuture, bannerFuture, blogFuture)
-                .thenCompose(v -> CompletableFuture.supplyAsync(() -> HomeResponse.builder()
-                        .products(prodFuture.join())
-                        .patterns(patternFuture.join())
-                        .freePatterns(freePatternFuture.join())
-                        .banners(bannerFuture.join())
-                        .blogs(blogFuture.join())
-                        .build(), crochetTaskExecutor));
+                .thenCompose(v -> CompletableFuture.supplyAsync(() -> new HomeResponse(
+                        prodFuture.join(),
+                        patternFuture.join(),
+                        freePatternFuture.join(),
+                        bannerFuture.join(),
+                        blogFuture.join()), crochetTaskExecutor));
     }
 }

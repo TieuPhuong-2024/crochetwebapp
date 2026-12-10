@@ -50,14 +50,14 @@ public class AuthService {
      * @return An AuthResponse containing the authentication token.
      */
     public AuthResponse authenticateUser(LoginRequest loginRequest) {
-        var user = userService.validateUserCredentials(loginRequest.getEmail(), loginRequest.getPassword());
+        var user = userService.validateUserCredentials(loginRequest.email(), loginRequest.password());
         if (!user.isEmailVerified()) {
             throw new EmailVerificationException(
                     ResultCode.MSG_EMAIL_NOT_VERIFIED.message(),
                     ResultCode.MSG_EMAIL_NOT_VERIFIED.code()
             );
         }
-        var refreshToken = refreshTokenService.createRefreshToken(user.getId(), loginRequest.isRememberMe());
+        var refreshToken = refreshTokenService.createRefreshToken(user.getId(), loginRequest.rememberMe());
         var accessToken = jwtTokenService.generateToken(user.getId());
         return UserMapper.INSTANCE.toAuthResponse(user, accessToken, refreshToken.getToken());
     }
@@ -70,7 +70,7 @@ public class AuthService {
     @Transactional
     public void registerUser(SignUpRequest signUpRequest) {
         User user = userService.createUser(signUpRequest);
-        emailVerificationService.sendVerificationEmail(user, signUpRequest.getEmail());
+        emailVerificationService.sendVerificationEmail(user, signUpRequest.email());
     }
 
     /**
@@ -83,10 +83,7 @@ public class AuthService {
     public TokenResponse refreshToken(String refreshToken) {
         var rotatedToken = refreshTokenService.rotateRefreshToken(refreshToken);
         var accessToken = jwtTokenService.generateToken(rotatedToken.getUser().getId());
-        return TokenResponse.builder()
-                .accessToken(accessToken)
-                .refreshToken(rotatedToken.getToken())
-                .build();
+        return new TokenResponse(accessToken, rotatedToken.getToken());
     }
 
     public void logout(HttpServletRequest request, String refreshToken) {

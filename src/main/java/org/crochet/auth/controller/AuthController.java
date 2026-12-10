@@ -61,8 +61,11 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/signup")
     public ResponseData<String> registerUser(@Valid @RequestBody SignUpRequest signUpRequest) {
-        signUpRequest.setEmail(signUpRequest.getEmail().toLowerCase());
-        authService.registerUser(signUpRequest);
+        var normalizedRequest = new SignUpRequest(
+                signUpRequest.name(),
+                signUpRequest.email().toLowerCase(),
+                signUpRequest.password());
+        authService.registerUser(normalizedRequest);
         return ResponseUtil.success(HttpStatus.CREATED, ResultCode.MSG_USER_REGISTER_SUCCESS.message());
     }
 

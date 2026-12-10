@@ -1,19 +1,18 @@
 package org.crochet.auth.dto;
 
-
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Data;
 
-@Data
-public class SignUpRequest {
-    @NotBlank
-    private String name;
+public record SignUpRequest(
+        @NotBlank String name,
+        @NotBlank @Email String email,
+        @NotBlank String password) {
 
-    @NotBlank
-    @Email
-    private String email;
+    public String getEmail() {
+        return email;
+    }
 
-    @NotBlank
-    private String password;
+    public String getPassword() {
+        return password;
+    }
 }

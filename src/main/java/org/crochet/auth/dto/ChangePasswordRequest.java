@@ -1,13 +1,16 @@
 package org.crochet.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import lombok.Data;
 
-@Data
-public class ChangePasswordRequest {
-    @NotBlank(message = "Old password is required")
-    private String oldPassword;
+public record ChangePasswordRequest(
+        @NotBlank(message = "Old password is required") String oldPassword,
+        @NotBlank(message = "New password is required") String newPassword) {
 
-    @NotBlank(message = "New password is required")
-    private String newPassword;
+    public String getOldPassword() {
+        return oldPassword;
+    }
+
+    public String getNewPassword() {
+        return newPassword;
+    }
 }

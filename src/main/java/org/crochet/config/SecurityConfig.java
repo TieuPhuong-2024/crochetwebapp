@@ -1,5 +1,6 @@
 package org.crochet.config;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.crochet.common.constant.AppConstant;
@@ -15,6 +16,7 @@ import org.crochet.security.oauth2.OAuth2CookieRepository;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -41,6 +43,59 @@ import java.util.List;
 @RequiredArgsConstructor
 @EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true)
 public class SecurityConfig {
+    private static final String[] PUBLIC_GET_INFRA_ENDPOINTS = {
+            "/",
+            "/health",
+            "/actuator/health",
+            "/actuator/health/**",
+            "/v3/api-docs",
+            "/v3/api-docs/**",
+            "/swagger-ui/**",
+            "/swagger-ui.html"
+    };
+
+    private static final String[] PUBLIC_OAUTH2_ENDPOINTS = {
+            "/oauth2/**",
+            "/login/oauth2/**"
+    };
+
+    private static final String[] PUBLIC_AUTH_POST_ENDPOINTS = {
+            "/api/v1/auth/login",
+            "/api/v1/auth/signup",
+            "/api/v1/auth/reset-password",
+            "/api/v1/auth/refresh-token",
+            "/api/v1/auth/logout"
+    };
+
+    private static final String[] PUBLIC_AUTH_GET_ENDPOINTS = {
+            "/api/v1/auth/confirm",
+            "/api/v1/auth/resend-verification-email",
+            "/api/v1/auth/password-reset-request"
+    };
+
+    private static final String[] PUBLIC_GET_CATALOG_AND_CONTENT_ENDPOINTS = {
+            "/api/v1/homes",
+            "/api/v1/free-pattern",
+            "/api/v1/free-pattern/**",
+            "/api/v1/patterns",
+            "/api/v1/patterns/**",
+            "/api/v1/products",
+            "/api/v1/products/**",
+            "/api/v1/blogs",
+            "/api/v1/blogs/**",
+            "/api/v1/blog-categories",
+            "/api/v1/blog-categories/**",
+            "/api/v1/categories",
+            "/api/v1/categories/**",
+            "/api/v1/banners",
+            "/api/v1/comments/**",
+            "/api/v1/video-popup-lists",
+            "/api/v1/user-profile",
+            "/api/v1/users/*/free-pattern",
+            "/api/v1/users/*/collections",
+            "/api/v1/users/*/collections/**"
+    };
+
     private final CustomUserDetailsService customUserDetailsService;
     private final CustomOAuth2UserService customOAuth2UserService;
     private final OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
@@ -96,7 +151,16 @@ public class SecurityConfig {
 
     private void configureAuthorization(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(authReq -> authReq
-                .anyRequest().permitAll());
+                .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/").permitAll()
+                .requestMatchers(HttpMethod.GET, PUBLIC_GET_INFRA_ENDPOINTS).permitAll()
+                .requestMatchers(PUBLIC_OAUTH2_ENDPOINTS).permitAll()
+                .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_POST_ENDPOINTS).permitAll()
+                .requestMatchers(HttpMethod.GET, PUBLIC_AUTH_GET_ENDPOINTS).permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/interactions/view/**").permitAll()
+                .requestMatchers(HttpMethod.GET, PUBLIC_GET_CATALOG_AND_CONTENT_ENDPOINTS).permitAll()
+                .anyRequest().authenticated());
     }
 
     private void configureOAuth2(HttpSecurity http) throws Exception {
@@ -115,7 +179,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(Arrays.asList(
                 authorizeHttpRequestProperties().getAllowedOrigins()));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(AppConstant.MAX_AGE_SECS);
