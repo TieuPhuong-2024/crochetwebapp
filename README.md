@@ -134,6 +134,32 @@ docker build -t tieuphuongcrochet:latest .
 docker run --rm -p 8080:8080 --env-file .env.local tieuphuongcrochet:latest
 ```
 
+### Khởi chạy MinIO local (thay thế Cloudflare R2 khi dev)
+
+Khi phát triển hoặc test upload media ở local mà không dùng Cloudflare R2 thật, chạy MinIO bằng Docker Compose:
+
+```bash
+cd crochetwebapp
+docker compose -f docker-compose.minio.yml up -d
+```
+
+- **S3 API endpoint**: `http://localhost:9000`
+- **MinIO Console**: `http://localhost:9001` (tài khoản mặc định: `minioadmin` / `minioadmin`)
+- **Bucket mặc định**: `crochet-local` (được `minio-init` tạo tự động với quyền `download` / public read)
+
+Cấu hình tương ứng trong `.env.local`:
+
+```dotenv
+R2_ENDPOINT=http://localhost:9000
+R2_ACCESS_KEY=minioadmin
+R2_SECRET_KEY=minioadmin
+R2_BUCKET_NAME=crochet-local
+R2_CDN_URL=http://localhost:9000/crochet-local
+R2_ENVIRONMENT=development
+```
+
+> Lưu ý bảo mật: Giao thức `http` cho `R2_ENDPOINT` và `R2_CDN_URL` chỉ được phép khi `R2_ENVIRONMENT=development` **và** host là loopback (`localhost`, `127.0.0.1`, `[::1]`). Mọi host khác hoặc môi trường `production` bắt buộc dùng `https`.
+
 ---
 
 ## 6. Database Migration (Liquibase)
