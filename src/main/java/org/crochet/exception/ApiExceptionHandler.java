@@ -8,9 +8,13 @@ import org.crochet.payload.response.ResponseData;
 import org.crochet.util.ResponseUtil;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -138,11 +142,20 @@ public class ApiExceptionHandler {
         return ResponseUtil.error(code, ex.getMessage());
     }
 
-    @ResponseStatus(HttpStatus.FORBIDDEN)
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseData<Object> handleAccessDeniedException(AccessDeniedException ex, HttpServletRequest request) {
+    public ResponseEntity<ResponseData<Object>> handleAccessDeniedException(
+            AccessDeniedException ex, HttpServletRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            log.warn("Unauthorized access at [{}]: {}", request.getRequestURI(), ex.getMessage());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ResponseUtil.error(HttpStatus.UNAUTHORIZED, "Unauthorized: Authentication is required"));
+        }
         log.warn("Access denied at [{}]: {}", request.getRequestURI(), ex.getMessage());
-        return ResponseUtil.error(HttpStatus.FORBIDDEN, "Access Denied: " + ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ResponseUtil.error(HttpStatus.FORBIDDEN, "Access Denied: " + ex.getMessage()));
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)

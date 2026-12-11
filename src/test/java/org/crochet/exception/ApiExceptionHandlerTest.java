@@ -1,11 +1,18 @@
 package org.crochet.exception;
 
 import org.crochet.payload.response.ResponseData;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -29,6 +36,11 @@ class ApiExceptionHandlerTest {
         handler = new ApiExceptionHandler();
         request = new MockHttpServletRequest();
         request.setRequestURI("/api/v1/test");
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -116,5 +128,49 @@ class ApiExceptionHandlerTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getCode());
         assertEquals("An unexpected error occurred. Please try again later.", response.getMessage());
         assertNull(response.getErrors());
+    }
+
+    @Test
+    void handleAccessDeniedException_whenUnauthenticated_returnsUnauthorized() {
+        SecurityContextHolder.clearContext();
+        AccessDeniedException ex = new AccessDeniedException("Access Denied");
+
+        ResponseEntity<ResponseData<Object>> entity = handler.handleAccessDeniedException(ex, request);
+        assertEquals(HttpStatus.UNAUTHORIZED, entity.getStatusCode());
+        ResponseData<Object> body = entity.getBody();
+        assertNotNull(body);
+        assertFalse(body.isSuccess());
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), body.getCode());
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new AnonymousAuthenticationToken(
+                        "key",
+                        "anonymousUser",
+                        AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+
+        ResponseEntity<ResponseData<Object>> anonEntity = handler.handleAccessDeniedException(ex, request);
+        assertEquals(HttpStatus.UNAUTHORIZED, anonEntity.getStatusCode());
+        ResponseData<Object> anonBody = anonEntity.getBody();
+        assertNotNull(anonBody);
+        assertFalse(anonBody.isSuccess());
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), anonBody.getCode());
+    }
+
+    @Test
+    void handleAccessDeniedException_whenAuthenticated_returnsForbidden() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "user@example.com",
+                        null,
+                        AuthorityUtils.createAuthorityList("ROLE_USER")));
+        AccessDeniedException ex = new AccessDeniedException("Access Denied");
+
+        ResponseEntity<ResponseData<Object>> entity = handler.handleAccessDeniedException(ex, request);
+
+        assertEquals(HttpStatus.FORBIDDEN, entity.getStatusCode());
+        ResponseData<Object> body = entity.getBody();
+        assertNotNull(body);
+        assertFalse(body.isSuccess());
+        assertEquals(HttpStatus.FORBIDDEN.value(), body.getCode());
     }
 }
