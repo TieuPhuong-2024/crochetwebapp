@@ -78,4 +78,38 @@ class R2StorageClientTest {
                     .contains("X-Amz-Expires=300").contains("X-Amz-SignedHeaders=");
         }
     }
+
+    @Test
+    void allowsHttpOnlyForDevelopmentLoopbackHostsAndPresignsHttpUrls() {
+        for (String endpoint : new String[]{
+                "http://localhost:9000",
+                "http://127.0.0.1:9000",
+                "http://[::1]:9000"
+        }) {
+            R2Properties properties = properties();
+            properties.setEnvironment("development");
+            properties.setEndpoint(endpoint);
+            properties.setCdnUrl(endpoint + "/unit-test-bucket");
+            try (var configured = new R2Configuration().r2Storage(properties)) {
+                String url = configured.presign("unit-test-bucket", KEY, "image/png", 100,
+                        UploadReservationService.SIGNED_URL_VALIDITY);
+                assertThat(url).startsWith(endpoint + "/unit-test-bucket/" + KEY)
+                        .startsWith("http://")
+                        .contains("X-Amz-Expires=300");
+            }
+        }
+    }
+
+    @Test
+    void rejectsHttpForNonLoopbackInDevelopmentAndAnyHostInProduction() {
+        R2Properties nonLoopbackDev = properties();
+        nonLoopbackDev.setEnvironment("development");
+        nonLoopbackDev.setEndpoint("http://minio.example.test:9000");
+        assertThatThrownBy(nonLoopbackDev::requireConfigured).isInstanceOf(IllegalStateException.class);
+
+        R2Properties loopbackProd = properties();
+        loopbackProd.setEnvironment("production");
+        loopbackProd.setEndpoint("http://localhost:9000");
+        assertThatThrownBy(loopbackProd::requireConfigured).isInstanceOf(IllegalStateException.class);
+    }
 }

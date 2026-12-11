@@ -66,4 +66,20 @@ class UploadReferenceParserTest {
                 KEY.replace("development", "production").replace("/", "%2F")))
                 .isInstanceOf(ResponseStatusException.class);
     }
+
+    @Test
+    void matchesLocalHttpCdnPortAndDefaultPort80() {
+        var explicitPortProps = properties();
+        explicitPortProps.setCdnUrl("http://localhost:9000/crochet-local");
+        var explicitPortParser = new UploadReferenceParser(explicitPortProps);
+        assertThat(explicitPortParser.managedKey("http://localhost:9000/crochet-local/" + KEY)).contains(KEY);
+        assertThat(explicitPortParser.managedKey("http://localhost:9001/crochet-local/" + KEY)).isEmpty();
+        assertThat(explicitPortParser.managedKey("https://localhost:9000/crochet-local/" + KEY)).isEmpty();
+
+        var defaultPortProps = properties();
+        defaultPortProps.setCdnUrl("http://localhost/crochet-local");
+        var defaultPortParser = new UploadReferenceParser(defaultPortProps);
+        assertThat(defaultPortParser.managedKey("http://localhost:80/crochet-local/" + KEY)).contains(KEY);
+        assertThat(defaultPortParser.managedKey("http://localhost:443/crochet-local/" + KEY)).isEmpty();
+    }
 }

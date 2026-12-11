@@ -203,6 +203,9 @@ public class UploadReferenceParser {
     }
 
     private int port(URI uri) {
-        return uri.getPort() < 0 ? 443 : uri.getPort();
+        if (uri.getPort() >= 0) {
+            return uri.getPort();
+        }
+        return "http".equalsIgnoreCase(uri.getScheme()) ? 80 : 443;
     }
 }

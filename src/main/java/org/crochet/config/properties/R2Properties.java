@@ -9,6 +9,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 @Getter
@@ -65,9 +66,14 @@ public class R2Properties {
     }
 
     private URI checkedUri(String value) {
+        validateEnvironment();
         try {
             URI uri = URI.create(value);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            boolean validScheme = "https".equalsIgnoreCase(scheme)
+                    || ("http".equalsIgnoreCase(scheme) && "development".equals(environment) && isLoopbackHost(host));
+            if (!validScheme || host == null
                     || uri.getUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null
                     || uri.getRawPath().contains("%") || uri.getRawPath().contains("..")) {
                 throw new IllegalArgumentException();
@@ -76,5 +82,16 @@ public class R2Properties {
         } catch (IllegalArgumentException ex) {
             throw new IllegalStateException("Invalid R2 URL configuration");
         }
+    }
+
+    private boolean isLoopbackHost(String host) {
+        if (host == null) {
+            return false;
+        }
+        String normalized = host.toLowerCase(Locale.ROOT);
+        return "localhost".equals(normalized)
+                || "127.0.0.1".equals(normalized)
+                || "[::1]".equals(normalized)
+                || "::1".equals(normalized);
     }
 }
