@@ -88,6 +88,34 @@ class FreePatternCommandServiceTest {
     }
 
     @Test
+    void createOrUpdate_changesCategory_whenUpdatingExistingPattern() {
+        var previousCategory = new Category();
+        previousCategory.setId("cat-old");
+        var newCategory = new Category();
+        newCategory.setId("cat-new");
+        var existing = new FreePattern();
+        existing.setId("fp-1");
+        existing.setCategory(previousCategory);
+
+        var request = FreePatternRequest.builder()
+                .id("fp-1")
+                .name("Tam đạo trà")
+                .categoryId("cat-new")
+                .build();
+
+        when(freePatternRepository.findById("fp-1")).thenReturn(Optional.of(existing));
+        when(categoryService.findById("cat-new")).thenReturn(newCategory);
+
+        commandService.createOrUpdate(request);
+
+        var order = inOrder(permissionService, categoryService, freePatternRepository);
+        order.verify(permissionService).checkUserPermission(existing);
+        order.verify(categoryService).findById("cat-new");
+        order.verify(freePatternRepository).save(existing);
+        assertThat(existing.getCategory()).isSameAs(newCategory);
+    }
+
+    @Test
     void createOrUpdate_throwsResourceNotFound_whenUpdatingMissingPattern() {
         var request = new FreePatternRequest();
         request.setId("missing-id");

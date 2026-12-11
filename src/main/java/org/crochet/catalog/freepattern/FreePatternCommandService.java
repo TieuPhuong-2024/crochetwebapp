@@ -44,6 +44,9 @@ public class FreePatternCommandService {
         } else {
             freePattern = findEntityOrThrow(request.getId());
             permissionService.checkUserPermission(freePattern);
+            if (StringUtils.hasText(request.getCategoryId())) {
+                freePattern.setCategory(categoryService.findById(request.getCategoryId()));
+            }
             FreePatternMapper.INSTANCE.update(request, freePattern);
         }
         uploads.attach(new UploadLifecycleService.References()

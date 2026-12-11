@@ -36,6 +36,7 @@ public interface FreePatternMapper {
     }
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "category", ignore = true)
     @Mapping(target = "images", ignore = true)
     @Mapping(target = "files", ignore = true)
     void update(FreePatternRequest req, @MappingTarget FreePattern freePattern);
