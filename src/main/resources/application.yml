@@ -58,6 +58,7 @@ app:
     tokenExpirationMs: 900000 # 15 minutes
     refresh-token-expiration-ms: 86400000 # 1 day (default, no remember me)
     refresh-token-remember-me-expiration-ms: 2592000000 # 30 days (remember me)
+    refresh-token-rotation-grace-ms: 30000 # 30 seconds grace window for concurrent refresh rotation
   oauth2:
     authorizedRedirectUris:
       - http://localhost:3000/oauth2/redirect

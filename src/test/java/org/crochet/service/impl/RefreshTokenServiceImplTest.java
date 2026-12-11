@@ -1,5 +1,6 @@
 package org.crochet.service.impl;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import jakarta.persistence.LockModeType;
 import org.crochet.enums.ResultCode;
 import org.crochet.exception.TokenException;
@@ -18,6 +19,8 @@ import org.springframework.data.jpa.repository.Lock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -44,7 +47,7 @@ class RefreshTokenServiceImplTest {
     @Test
     void ensureActiveRefreshToken_returnsExisting_whenPresent() {
         var token = RefreshToken.builder().token("rt-1").build();
-        when(refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
+        when(refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByCreatedDateDescIdDesc(
                 eq("user-1"), any(LocalDateTime.class)))
                 .thenReturn(Optional.of(token));
 
@@ -56,7 +59,7 @@ class RefreshTokenServiceImplTest {
 
     @Test
     void findActiveToken_returnsEmpty_whenNone() {
-        when(refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
+        when(refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByCreatedDateDescIdDesc(
                 eq("user-1"), any(LocalDateTime.class)))
                 .thenReturn(Optional.empty());
 
@@ -183,6 +186,132 @@ class RefreshTokenServiceImplTest {
 
         assertThat(lock).isNotNull();
         assertThat(lock.value()).isEqualTo(LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    @Test
+    void rotateRefreshToken_duplicateWithinGraceWindow_returnsActiveRotatedTokenWithoutRevoking() {
+        var clock = new AtomicLong(0L);
+        var service = serviceWithClock(clock);
+        var expiresAt = LocalDateTime.now().plusDays(1);
+        var current = RefreshToken.builder()
+                .token("old-token")
+                .expiresAt(expiresAt)
+                .user(user())
+                .build();
+        when(refreshTokenRepo.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
+        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var rotated = service.rotateRefreshToken("old-token");
+        when(refreshTokenRepo.findByToken(rotated.getToken())).thenReturn(Optional.of(rotated));
+
+        clock.addAndGet(TimeUnit.SECONDS.toNanos(5));
+        var duplicateResult = service.rotateRefreshToken("old-token");
+
+        assertThat(duplicateResult.getToken()).isEqualTo(rotated.getToken());
+        verify(refreshTokenRepo, never()).findAllValidRefreshTokenByUserId(any());
+    }
+
+    @Test
+    void rotateRefreshToken_chainedRotationWithinGraceWindow_returnsLatestActiveToken() {
+        var clock = new AtomicLong(0L);
+        var service = serviceWithClock(clock);
+        var expiresAt = LocalDateTime.now().plusDays(1);
+        var rt1 = RefreshToken.builder()
+                .token("rt-1")
+                .expiresAt(expiresAt)
+                .user(user())
+                .build();
+        when(refreshTokenRepo.findByTokenForUpdate("rt-1")).thenReturn(Optional.of(rt1));
+        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var rt2 = service.rotateRefreshToken("rt-1");
+        when(refreshTokenRepo.findByTokenForUpdate(rt2.getToken())).thenReturn(Optional.of(rt2));
+
+        clock.addAndGet(TimeUnit.SECONDS.toNanos(2));
+        var rt3 = service.rotateRefreshToken(rt2.getToken());
+        when(refreshTokenRepo.findByToken(rt3.getToken())).thenReturn(Optional.of(rt3));
+
+        clock.addAndGet(TimeUnit.SECONDS.toNanos(3));
+        var replayed = service.rotateRefreshToken("rt-1");
+
+        assertThat(replayed.getToken()).isEqualTo(rt3.getToken());
+        verify(refreshTokenRepo, never()).findAllValidRefreshTokenByUserId(any());
+    }
+
+    @Test
+    void rotateRefreshToken_duplicateAfterGraceWindowExpires_revokesAllAndThrowsReuse() {
+        var clock = new AtomicLong(0L);
+        var service = serviceWithClock(clock);
+        var expiresAt = LocalDateTime.now().plusDays(1);
+        var current = RefreshToken.builder()
+                .token("old-token")
+                .expiresAt(expiresAt)
+                .user(user())
+                .build();
+        var active = RefreshToken.builder()
+                .token("active-token")
+                .expiresAt(expiresAt)
+                .user(user())
+                .build();
+        when(refreshTokenRepo.findByTokenForUpdate("old-token")).thenReturn(Optional.of(current));
+        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.rotateRefreshToken("old-token");
+        when(refreshTokenRepo.findAllValidRefreshTokenByUserId("user-1")).thenReturn(List.of(active));
+
+        clock.addAndGet(TimeUnit.SECONDS.toNanos(31));
+
+        assertThatThrownBy(() -> service.rotateRefreshToken("old-token"))
+                .isInstanceOfSatisfying(TokenException.class, error ->
+                        assertThat(error.getMessageCode()).isEqualTo(ResultCode.MSG_REFRESH_TOKEN_REUSED.code()));
+        assertThat(active.isRevoked()).isTrue();
+        verify(refreshTokenRepo).save(active);
+    }
+
+    @Test
+    void rotateRefreshToken_withinGraceWindowButReplacementRevokedByLogout_revokesAllAndThrowsReuse() {
+        var clock = new AtomicLong(0L);
+        var service = serviceWithClock(clock);
+        var expiresAt = LocalDateTime.now().plusDays(1);
+        var rt1 = RefreshToken.builder()
+                .token("rt-1")
+                .expiresAt(expiresAt)
+                .user(user())
+                .build();
+        when(refreshTokenRepo.findByTokenForUpdate("rt-1")).thenReturn(Optional.of(rt1));
+        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var rt2 = service.rotateRefreshToken("rt-1");
+        rt2.setRevoked(true);
+        when(refreshTokenRepo.findByToken(rt2.getToken())).thenReturn(Optional.of(rt2));
+        when(refreshTokenRepo.findAllValidRefreshTokenByUserId("user-1")).thenReturn(List.of());
+
+        clock.addAndGet(TimeUnit.SECONDS.toNanos(2));
+
+        assertThatThrownBy(() -> service.rotateRefreshToken("rt-1"))
+                .isInstanceOfSatisfying(TokenException.class, error ->
+                        assertThat(error.getMessageCode()).isEqualTo(ResultCode.MSG_REFRESH_TOKEN_REUSED.code()));
+        verify(refreshTokenRepo).findAllValidRefreshTokenByUserId("user-1");
+    }
+
+    @Test
+    void createRefreshToken_doesNotRevokeExistingActiveTokens() {
+        var auth = new AppProperties.Auth();
+        auth.setRefreshTokenExpirationMs(86_400_000L);
+        when(appProps.getAuth()).thenReturn(auth);
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(user()));
+        when(refreshTokenRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        refreshTokenService.createRefreshToken("user-1", false);
+
+        verify(refreshTokenRepo, never()).findAllValidRefreshTokenByUserId(any());
+    }
+
+    private RefreshTokenServiceImpl serviceWithClock(AtomicLong clock) {
+        var props = new AppProperties();
+        props.getAuth().setRefreshTokenRotationGraceMs(30_000L);
+        Ticker ticker = clock::get;
+        return new RefreshTokenServiceImpl(refreshTokenRepo, userRepository, props, ticker);
     }
 
     private User user() {

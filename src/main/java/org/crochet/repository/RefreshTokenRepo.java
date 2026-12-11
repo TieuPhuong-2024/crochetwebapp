@@ -32,7 +32,7 @@ public interface RefreshTokenRepo extends JpaRepository<RefreshToken, String> {
     List<RefreshToken> findAllValidRefreshTokenByUserId(String userId);
 
     @EntityGraph(attributePaths = {"user"})
-    Optional<RefreshToken> findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
+    Optional<RefreshToken> findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByCreatedDateDescIdDesc(
             String userId,
             java.time.LocalDateTime now);
 }

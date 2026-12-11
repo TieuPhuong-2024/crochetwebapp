@@ -1,5 +1,9 @@
 package org.crochet.service.impl;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Expiry;
+import com.github.benmanes.caffeine.cache.Ticker;
 import org.crochet.enums.ResultCode;
 import org.crochet.exception.ResourceNotFoundException;
 import org.crochet.exception.TokenException;
@@ -8,19 +12,28 @@ import org.crochet.properties.AppProperties;
 import org.crochet.repository.RefreshTokenRepo;
 import org.crochet.repository.UserRepository;
 import org.crochet.service.RefreshTokenService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class RefreshTokenServiceImpl implements RefreshTokenService {
+    private static final long DEFAULT_ROTATION_GRACE_MS = 30_000L;
+    private static final int MAX_GRACE_CACHE_SIZE = 10_000;
+    private static final int MAX_ROTATION_CHAIN_HOPS = 5;
+
     private final RefreshTokenRepo refreshTokenRepo;
     private final UserRepository userRepository;
     private final AppProperties appProps;
+    private final Cache<String, String> rotatedTokenGraceCache;
 
     /**
      * Constructor for RefreshTokenServiceImpl
@@ -29,18 +42,47 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
      * @param userRepository    UserRepository
      * @param appProps         AppProperties
      */
+    @Autowired
     public RefreshTokenServiceImpl(RefreshTokenRepo refreshTokenRepo,
                                    UserRepository userRepository,
                                    AppProperties appProps) {
+        this(refreshTokenRepo, userRepository, appProps, Ticker.systemTicker());
+    }
+
+    RefreshTokenServiceImpl(RefreshTokenRepo refreshTokenRepo,
+                            UserRepository userRepository,
+                            AppProperties appProps,
+                            Ticker ticker) {
         this.refreshTokenRepo = refreshTokenRepo;
         this.userRepository = userRepository;
         this.appProps = appProps;
+        Ticker effectiveTicker = ticker != null ? ticker : Ticker.systemTicker();
+        this.rotatedTokenGraceCache = Caffeine.newBuilder()
+                .maximumSize(MAX_GRACE_CACHE_SIZE)
+                .ticker(effectiveTicker)
+                .expireAfter(new Expiry<String, String>() {
+                    @Override
+                    public long expireAfterCreate(String key, String value, long currentTime) {
+                        return resolveRotationGraceNanos();
+                    }
+
+                    @Override
+                    public long expireAfterUpdate(String key, String value, long currentTime, long currentDuration) {
+                        return resolveRotationGraceNanos();
+                    }
+
+                    @Override
+                    public long expireAfterRead(String key, String value, long currentTime, long currentDuration) {
+                        return currentDuration;
+                    }
+                })
+                .build();
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<RefreshToken> findActiveToken(String userId) {
-        return refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByExpiresAtDesc(
+        return refreshTokenRepo.findFirstByUser_IdAndRevokedFalseAndExpiresAtAfterOrderByCreatedDateDescIdDesc(
                 userId,
                 LocalDateTime.now());
     }
@@ -73,7 +115,6 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
                 .expiresAt(expiryDate)
                 .user(user)
                 .build();
-        revokeAllRefreshTokens(user.getId());
         return refreshTokenRepo.save(refreshToken);
     }
 
@@ -85,13 +126,19 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
                         ResultCode.REFRESH_TOKEN_NOT_IN_DB.message(),
                         ResultCode.REFRESH_TOKEN_NOT_IN_DB.code()));
         var user = currentToken.getUser();
+        LocalDateTime now = LocalDateTime.now();
 
         if (currentToken.isRevoked()) {
+            var graceReplacement = resolveActiveGraceReplacement(token, now);
+            if (graceReplacement.isPresent()) {
+                return graceReplacement.get();
+            }
             revokeAllRefreshTokens(user.getId());
             throw new TokenException(ResultCode.MSG_REFRESH_TOKEN_REUSED.message(),
                     ResultCode.MSG_REFRESH_TOKEN_REUSED.code());
         }
-        if (!currentToken.getExpiresAt().isAfter(LocalDateTime.now())) {
+        if (!currentToken.getExpiresAt().isAfter(now)) {
+            rotatedTokenGraceCache.invalidate(token);
             refreshTokenRepo.delete(currentToken);
             throw new TokenException(ResultCode.MSG_REFRESH_TOKEN_EXPIRED.message(),
                     ResultCode.MSG_REFRESH_TOKEN_EXPIRED.code());
@@ -104,12 +151,47 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
                 .expiresAt(currentToken.getExpiresAt())
                 .user(user)
                 .build();
-        return refreshTokenRepo.save(rotatedToken);
+        var savedToken = refreshTokenRepo.save(rotatedToken);
+        rotatedTokenGraceCache.put(token, savedToken.getToken());
+        return savedToken;
+    }
+
+    private Optional<RefreshToken> resolveActiveGraceReplacement(String oldToken, LocalDateTime now) {
+        String candidate = rotatedTokenGraceCache.getIfPresent(oldToken);
+        if (candidate == null) {
+            return Optional.empty();
+        }
+        Set<String> visited = new HashSet<>();
+        visited.add(oldToken);
+        String latestToken = candidate;
+        for (int hop = 0; hop < MAX_ROTATION_CHAIN_HOPS; hop++) {
+            if (!visited.add(latestToken)) {
+                break;
+            }
+            String nextToken = rotatedTokenGraceCache.getIfPresent(latestToken);
+            if (nextToken == null) {
+                break;
+            }
+            latestToken = nextToken;
+        }
+        return refreshTokenRepo.findByToken(latestToken)
+                .filter(replacement -> !replacement.isRevoked())
+                .filter(replacement -> replacement.getExpiresAt().isAfter(now));
+    }
+
+    private long resolveRotationGraceNanos() {
+        long graceMs = appProps != null
+                && appProps.getAuth() != null
+                && appProps.getAuth().getRefreshTokenRotationGraceMs() > 0
+                ? appProps.getAuth().getRefreshTokenRotationGraceMs()
+                : DEFAULT_ROTATION_GRACE_MS;
+        return TimeUnit.MILLISECONDS.toNanos(graceMs);
     }
 
     @Override
     @Transactional
     public void revokeRefreshToken(String token) {
+        rotatedTokenGraceCache.invalidate(token);
         refreshTokenRepo.findByToken(token).ifPresent(refreshToken -> {
             refreshToken.setRevoked(true);
             refreshTokenRepo.save(refreshToken);

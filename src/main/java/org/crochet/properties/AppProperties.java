@@ -20,6 +20,7 @@ public class AppProperties {
         private long tokenExpirationMs;
         private long refreshTokenExpirationMs;
         private long refreshTokenRememberMeExpirationMs;
+        private long refreshTokenRotationGraceMs = 30_000L;
     }
 
     @Getter

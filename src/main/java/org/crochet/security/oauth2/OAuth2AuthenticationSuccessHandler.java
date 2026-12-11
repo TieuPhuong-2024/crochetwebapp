@@ -90,7 +90,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         String targetUrl = redirectUri.isEmpty() ? getDefaultTargetUrl() : redirectUri;
         String token = jwtTokenService.createToken(authentication);
         var user = (User) authentication.getPrincipal();
-        refreshTokenService.ensureActiveRefreshToken(user.getId());
+        refreshTokenService.createRefreshToken(user.getId());
 
         return UriComponentsBuilder.fromUriString(targetUrl)
                 .queryParam("token", token)
