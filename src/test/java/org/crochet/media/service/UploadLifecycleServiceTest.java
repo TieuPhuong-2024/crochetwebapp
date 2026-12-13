@@ -1,6 +1,7 @@
 package org.crochet.media.service;
 
 import org.crochet.common.entity.File;
+import org.crochet.common.exception.BadRequestException;
 import org.crochet.media.entity.UploadAsset;
 import org.crochet.config.properties.R2Properties;
 import org.crochet.media.repository.UploadAssetRepository;
@@ -42,6 +43,42 @@ class UploadLifecycleServiceTest {
     @AfterEach
     void clearSecurity() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void acceptsPastedImageAndLinkWithSpacesAndDeduplicatesEncodedPaths() {
+        service.attach(new UploadLifecycleService.References().content("""
+                <p><img src="%s/mo vit.jpg"></p><a href="%s/mo vit.pdf">PDF</a>
+                <p><img src="%s/mo%%20vit.jpg"></p>
+                """.formatted(CDN, CDN, CDN)));
+        verify(repository).lockByObjectKey("mo vit.jpg");
+        verify(repository).lockByObjectKey("mo vit.pdf");
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void acceptsLegacyFileWithSpaceBeforeCopyNumber() {
+        String key = "development/free-pattern/animals/1777687945923-Camera_1040 (1).jpg";
+        File file = new File();
+        file.setFileName(key);
+        file.setFileContent(CDN + "/" + key);
+        service.attach(new UploadLifecycleService.References().files(List.of(file)));
+        verify(repository).lockByObjectKey(key);
+        verifyNoMoreInteractions(repository);
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void rejectsMalformedUrlsWithoutExposingThem() {
+        String invalid = CDN + "/bad%url.jpg?token=private";
+        File file = new File();
+        file.setFileContent(invalid);
+        assertThatThrownBy(() -> service.attach(new UploadLifecycleService.References().files(List.of(file))))
+                .isInstanceOf(BadRequestException.class).hasMessage("Invalid managed upload URL");
+        assertThatThrownBy(() -> service.attach(new UploadLifecycleService.References()
+                .content("<p>OK</p>", "<img src=\"" + invalid + "\">")))
+                .isInstanceOf(BadRequestException.class).hasMessage("Invalid managed upload URL");
+        verifyNoInteractions(repository, storage);
     }
 
     @Test

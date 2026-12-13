@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 @Component
 public class UploadReferenceParser {
@@ -42,7 +43,7 @@ public class UploadReferenceParser {
         }
         URI uri;
         try {
-            uri = URI.create(normalized);
+            uri = URI.create(encodeUrlSpaces(normalized));
         } catch (IllegalArgumentException ex) {
             if (normalized.toLowerCase().contains(base.getHost().toLowerCase())) {
                 throw new BadRequestException("Invalid managed upload URL");
@@ -74,11 +75,22 @@ public class UploadReferenceParser {
         String key = path.substring(prefix.length());
         if (uri.getUserInfo() != null || key.contains("\\") || key.startsWith("/")
                 || key.chars().anyMatch(Character::isISOControl)
-                || List.of(key.split("/", -1)).stream().anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {
+                || Stream.of(key.split("/", -1)).anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {
             throw new BadRequestException("Invalid managed upload path");
         }
         rejectOtherEnvironment(key);
         return key.isEmpty() ? Optional.empty() : Optional.of(key);
+    }
+
+    private String encodeUrlSpaces(String value) {
+        // Pasted HTML can contain literal spaces. Keep the scheme and authority strict.
+        int space = value.indexOf(' ');
+        if (space < 0) {
+            return value;
+        }
+        int scheme = value.indexOf("://");
+        int path = scheme < 0 ? -1 : value.indexOf('/', scheme + 3);
+        return path >= 0 && space > path ? value.replace(" ", "%20") : value;
     }
 
     public String fileKey(String name) {

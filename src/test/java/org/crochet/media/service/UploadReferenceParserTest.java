@@ -10,6 +10,19 @@ import static org.crochet.media.service.UploadTestSupport.*;
 
 class UploadReferenceParserTest {
     @Test
+    void spacesPreserveExistingEscapesAndDoNotRelaxCdnChecks() {
+        var parser = new UploadReferenceParser(properties());
+        assertThat(parser.managedKey("//cdn.example.test/a b+c%20d%2520.jpg?x=two words#preview"))
+                .contains("a b+c d%20.jpg");
+        assertThatThrownBy(() -> parser.managedKey(CDN + " /a b.jpg"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> parser.managedKey(CDN + "/x y/%2e%2e/a.jpg"))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> parser.managedKey(CDN + "/production/a b.jpg"))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
     void matchesOnlyConfiguredCdnBoundaryAndDecodesEscapes() {
         var parser = new UploadReferenceParser(properties());
         assertThat(parser.managedKey("//cdn.example.test/" + KEY)).contains(KEY);
