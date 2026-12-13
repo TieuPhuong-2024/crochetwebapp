@@ -1,10 +1,10 @@
 package org.crochet.security.oauth2;
 
-import org.crochet.enums.AuthProvider;
-import org.crochet.enums.RoleType;
-import org.crochet.exception.OAuth2AuthenticationProcessingException;
-import org.crochet.model.User;
-import org.crochet.repository.UserRepository;
+import org.crochet.auth.enums.AuthProvider;
+import org.crochet.user.enums.RoleType;
+import org.crochet.common.exception.OAuth2AuthenticationProcessingException;
+import org.crochet.user.entity.User;
+import org.crochet.user.repository.UserRepository;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
