@@ -1,9 +1,9 @@
 package org.crochet.security;
 
-import org.crochet.enums.ResultCode;
-import org.crochet.exception.EmailVerificationException;
-import org.crochet.model.User;
-import org.crochet.repository.UserRepository;
+import org.crochet.common.enums.ResultCode;
+import org.crochet.common.exception.EmailVerificationException;
+import org.crochet.user.entity.User;
+import org.crochet.user.repository.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;

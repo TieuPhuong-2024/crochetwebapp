@@ -75,29 +75,6 @@ jobs:
         id: docker_build
         with:
           builder: ${{ steps.buildx.outputs.name }}
-          build-args: |
-            EMAIL=${{ env.EMAIL }}
-            DB_HOST=${{ env.DB_HOST }}
-            DB_PORT=${{ env.DB_PORT }}
-            DB_NAME=${{ env.DB_NAME }}
-            DB_USERNAME=${{ env.DB_USERNAME }}
-            DB_PASSWORD=${{ env.DB_PASSWORD }}
-            GOOGLE_CLIENT_ID=${{ env.GOOGLE_CLIENT_ID }}
-            GOOGLE_CLIENT_SECRET=${{ env.GOOGLE_CLIENT_SECRET }}
-            TOKEN_SECRET=${{ env.TOKEN_SECRET }}
-            APP_PASSWORD=${{ env.APP_PASSWORD }}
-            PAYPAL_CLIENT_ID=${{ env.PAYPAL_CLIENT_ID }}
-            PAYPAL_CLIENT_SECRET=${{ env.PAYPAL_CLIENT_SECRET }}
-            BREVO_API_KEY=${{ env.BREVO_API_KEY }}
-            BREVO_SENDER_EMAIL=${{ env.EMAIL }}
-            BREVO_SENDER_NAME=Little Crochet
-            R2_ACCESS_KEY=${{ env.R2_ACCESS_KEY }}
-            R2_SECRET_KEY=${{ env.R2_SECRET_KEY }}
-            R2_ENDPOINT=${{ env.R2_ENDPOINT }}
-            R2_BUCKET_NAME=${{ env.R2_BUCKET_NAME }}
-            R2_CDN_URL=${{ env.R2_CDN_URL }}
-            R2_ENVIRONMENT=development
-            FRONTEND_URL=${{ env.FRONTEND_URL }}
           push: true
           tags: ${{ env.DOCKERHUB_USERNAME }}/crochet:latest
       - name: Verify

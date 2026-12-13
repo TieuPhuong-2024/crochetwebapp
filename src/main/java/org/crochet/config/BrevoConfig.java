@@ -1,7 +1,7 @@
 package org.crochet.config;
 
 import lombok.extern.slf4j.Slf4j;
-import org.crochet.properties.BrevoProperties;
+import org.crochet.config.properties.BrevoProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
