@@ -64,9 +64,9 @@ class RefreshTokenServiceTest {
     }
 
     @Test
-    void createRefreshToken_rememberMeTrue_usesThirtyDays() {
+    void createRefreshToken_rememberMeTrue_usesNinetyDays() {
         var auth = new AppProperties.Auth();
-        auth.setRefreshTokenRememberMeExpirationMs(2_592_000_000L);
+        auth.setRefreshTokenRememberMeExpirationMs(7_776_000_000L);
         when(appProps.getAuth()).thenReturn(auth);
         when(userRepository.findById("user-1")).thenReturn(Optional.of(user()));
         when(refreshTokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -74,14 +74,14 @@ class RefreshTokenServiceTest {
 
         var result = refreshTokenService.createRefreshToken("user-1", true);
 
-        assertThat(result.getExpiresAt()).isAfter(before.plusDays(30).minusSeconds(2));
-        assertThat(result.getExpiresAt()).isBefore(before.plusDays(30).plusSeconds(2));
+        assertThat(result.getExpiresAt()).isAfter(before.plusDays(90).minusSeconds(2));
+        assertThat(result.getExpiresAt()).isBefore(before.plusDays(90).plusSeconds(2));
     }
 
     @Test
-    void createRefreshToken_rememberMeFalse_usesOneDay() {
+    void createRefreshToken_rememberMeFalse_usesDefaultExpiration() {
         var auth = new AppProperties.Auth();
-        auth.setRefreshTokenExpirationMs(86_400_000L);
+        auth.setRefreshTokenExpirationMs(2_592_000_000L);
         when(appProps.getAuth()).thenReturn(auth);
         when(userRepository.findById("user-1")).thenReturn(Optional.of(user()));
         when(refreshTokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -89,8 +89,8 @@ class RefreshTokenServiceTest {
 
         var result = refreshTokenService.createRefreshToken("user-1", false);
 
-        assertThat(result.getExpiresAt()).isAfter(before.plusDays(1).minusSeconds(2));
-        assertThat(result.getExpiresAt()).isBefore(before.plusDays(1).plusSeconds(2));
+        assertThat(result.getExpiresAt()).isAfter(before.plusDays(30).minusSeconds(2));
+        assertThat(result.getExpiresAt()).isBefore(before.plusDays(30).plusSeconds(2));
     }
 
     @Test
